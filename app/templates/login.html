@@ -1,15 +1,212 @@
-{% extends "base.html" %}
-{% block body %}
-<h3>登录</h3>
-{%if error %}
-<div class = "error">{{error}}</div>
-{% end %}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{title}} - AI 智能瞭望与智能问数系统</title>
+    <!-- 引入 Layui 和 Bootstrap 样式 -->
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body, html {
+            height: 100%;
+            margin: 0;
+            font-family: 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+            /* 使用一张深色科技感的背景图，模拟效果图中的网格和光效 */
+            background: #020b18 url('https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80') no-repeat center center fixed;
+            background-size: cover;
+            color: #fff;
+            overflow: hidden;
+        }
+        /* 增加深蓝色径向渐变遮罩，还原设计图的深邃感 */
+        .bg-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(8, 18, 40, 0.6) 0%, rgba(3, 8, 22, 0.95) 100%);
+            z-index: 0;
+        }
+        .header-logo {
+            position: absolute;
+            top: 40px;
+            left: 50px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            font-size: 22px;
+            font-weight: 600;
+            color: #e0e0e0;
+            letter-spacing: 1px;
+        }
+        .header-logo i {
+            font-size: 28px;
+            color: #3b71e8;
+            margin-right: 12px;
+        }
+        .login-wrapper {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end; /* 表单靠右对齐 */
+            height: 100%;
+            padding-right: 15%; /* 距离右侧的留白 */
+        }
+        .login-box {
+            width: 380px;
+            padding: 50px 40px;
+            background: rgba(20, 30, 50, 0.45); /* 深色半透明背景 */
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(15px); /* 毛玻璃效果 */
+            -webkit-backdrop-filter: blur(15px);
+        }
+        .login-title {
+            font-size: 24px;
+            font-weight: 500;
+            margin-bottom: 40px;
+            color: #f0f0f0;
+            letter-spacing: 2px;
+        }
+        .form-group {
+            margin-bottom: 25px;
+        }
+        .form-label {
+            display: block;
+            font-size: 13px;
+            color: #9ba6b5;
+            margin-bottom: 12px;
+        }
+        .form-label i {
+            margin-right: 6px;
+            font-size: 12px;
+        }
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(0, 0, 0, 0.3); /* 输入框极暗背景 */
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            color: #fff;
+            font-size: 14px;
+            box-sizing: border-box;
+            transition: all 0.3s;
+        }
+        .form-control:focus {
+            outline: none;
+            border-color: rgba(59, 113, 232, 0.6);
+            background: rgba(0, 0, 0, 0.5);
+            box-shadow: 0 0 0 2px rgba(59, 113, 232, 0.15);
+        }
+        .form-control::placeholder {
+            color: #4a5568;
+        }
+        .btn-login {
+            width: 100%;
+            padding: 13px;
+            font-size: 16px;
+            font-weight: 500;
+            border-radius: 4px;
+            background-color: #3b71e8; /* 科技蓝按钮 */
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background-color 0.3s, transform 0.1s;
+            letter-spacing: 4px;
+        }
+        .btn-login:hover {
+            background-color: #2c5dc4;
+        }
+        .btn-login:active {
+            transform: scale(0.98);
+        }
+        .error-msg {
+            color: #ff5722;
+            font-size: 13px;
+            margin-bottom: 20px;
+            background: rgba(255, 87, 34, 0.1);
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 87, 34, 0.2);
+            display: flex;
+            align-items: center;
+        }
+        .error-msg i {
+            margin-right: 8px;
+        }
+        .footer-logo {
+            text-align: center;
+            margin-top: 40px;
+            color: #55627a;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        /* 移动端适配：取消靠右，改为居中 */
+        @media (max-width: 992px) {
+            .login-wrapper {
+                justify-content: center;
+                padding-right: 0;
+                padding: 20px;
+            }
+            .header-logo {
+                top: 20px;
+                left: 20px;
+                font-size: 18px;
+            }
+        }
+    </style>
+</head>
+<body>
 
-<form method="post" action="/auth/login">
-<input name="username">
-<input name = "password">
-<button type = "submit">登录</button>
-{% module xsrf_form_html() %}
-</form>
+<!-- 极简科技风遮罩 -->
+<div class="bg-overlay"></div>
 
-{%end%}
+<!-- 左上角 Logo -->
+<div class="header-logo">
+    <i class="fab fa-connectdevelop"></i> AI 智能瞭望系统
+</div>
+
+<!-- 右侧表单区域 -->
+<div class="login-wrapper">
+    <div class="login-box">
+        <div class="login-title">登录</div>
+        
+        {% if error %}
+        <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{error}}</div>
+        {% end %}
+        
+        <form method="post" action="/auth/login">
+            {% module xsrf_form_html() %}
+            <input type="hidden" name="next" value="{{ next_url }}">
+            
+            <div class="form-group">
+                <label class="form-label"><i class="far fa-user"></i> 账号：</label>
+                <input type="text" name="username" class="form-control" placeholder="请输入账号" required autofocus autocomplete="username" value="admin">
+            </div>
+            
+            <div class="form-group">
+                <label class="form-label"><i class="fas fa-lock"></i> 密码：</label>
+                <input type="password" name="password" class="form-control" placeholder="请输入密码" required value="admin888">
+            </div>
+            
+            <button type="submit" class="btn-login">登录</button>
+            
+            <!-- 底部模拟设计图中的品牌 Logo -->
+            <div class="footer-logo">
+                <i class="fab fa-phoenix-framework"></i> Petal
+            </div>
+        </form>
+    </div>
+</div>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+</body>
+</html>

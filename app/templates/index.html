@@ -1,10 +1,103 @@
-{% extends "base.html" %}
-{% block body %}
-<h3>后台页面</h3>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 智能瞭望与智能问数系统 - 管理后台</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        .layui-layout-admin .layui-logo {
+            width: 220px;
+            color: #fff;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .layui-layout-admin .layui-side {
+            width: 220px;
+        }
+        .layui-layout-admin .layui-body, .layui-layout-admin .layui-footer {
+            left: 220px;
+        }
+        .layui-body {
+            overflow: hidden;
+            padding-bottom: 0;
+        }
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+<div class="layui-layout layui-layout-admin">
+    <div class="layui-header">
+        <div class="layui-logo layui-hide-xs layui-bg-black">AI 智能系统管理后台</div>
+        <!-- 头部区域（可配合layui 已有的水平导航） -->
+        <ul class="layui-nav layui-layout-left">
+            <li class="layui-nav-item layui-hide-xs"><a href="javascript:;" onclick="document.getElementById('main-iframe').src='/dashboard'">控制台</a></li>
+        </ul>
+        <ul class="layui-nav layui-layout-right">
+            <li class="layui-nav-item layui-hide layui-show-md-inline-block">
+                <a href="javascript:;">
+                    <i class="fas fa-user-circle me-1"></i> {{ username }}
+                </a>
+                <dl class="layui-nav-child">
+                    <dd><a href="javascript:;">个人信息</a></dd>
+                    <dd><a href="javascript:;">修改密码</a></dd>
+                    <dd>
+                        <form id="logout-form" action="/auth/logout" method="post" style="display: none;">
+                            {% module xsrf_form_html() %}
+                        </form>
+                        <a href="javascript:;" onclick="document.getElementById('logout-form').submit();">退出登录</a>
+                    </dd>
+                </dl>
+            </li>
+        </ul>
+    </div>
 
-<form action="/auth/logout" method = "post">
-    {% module xsrf_form_html() %}
-    <button type = "submit">退出</button>
-</form>
+    <div class="layui-side layui-bg-black">
+        <div class="layui-side-scroll">
+            <!-- 左侧导航区域（可配合layui已有的垂直导航） -->
+            <ul class="layui-nav layui-nav-tree" lay-filter="test">
+                <li class="layui-nav-item layui-nav-itemed">
+                    <a class="" href="javascript:;"><i class="fas fa-cogs fa-fw"></i> 系统管理</a>
+                    <dl class="layui-nav-child">
+                        <dd><a href="javascript:;" onclick="document.getElementById('main-iframe').src='/users'"><i class="fas fa-users fa-fw"></i> 用户管理</a></dd>
+                        <dd><a href="javascript:;"><i class="fas fa-user-shield fa-fw"></i> 角色管理</a></dd>
+                    </dl>
+                </li>
+                <li class="layui-nav-item">
+                    <a href="javascript:;"><i class="fas fa-robot fa-fw"></i> 模型引擎</a>
+                    <dl class="layui-nav-child">
+                        <dd><a href="javascript:;">模型配置</a></dd>
+                    </dl>
+                </li>
+            </ul>
+        </div>
+    </div>
 
-{%end%}
+    <div class="layui-body">
+        <!-- 内容主体区域 -->
+        <iframe id="main-iframe" src="/dashboard" name="main-iframe"></iframe>
+    </div>
+
+    <div class="layui-footer text-center" style="text-align: center;">
+        <!-- 底部固定区域 -->
+        © 2026 AI 智能瞭望与智能问数系统
+    </div>
+</div>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+    layui.use(['element', 'layer', 'util'], function(){
+        var element = layui.element
+        ,layer = layui.layer
+        ,util = layui.util
+        ,$ = layui.$;
+    });
+</script>
+</body>
+</html>

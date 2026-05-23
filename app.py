@@ -10,7 +10,8 @@ from tornado.httpserver import HTTPServer
 #from app.controllers.base import BaseHandler
 # 引入 auth controller层
 from app.controllers.auth import LoginHandler,LogoutHandler
-from app.controllers.home import IndexHandler
+from app.controllers.home import IndexHandler, DashboardHandler
+from app.controllers.user import UserPageHandler, UserApiHandler
 # 引入db - model层
 from app.models.db import init_db
 
@@ -62,14 +63,17 @@ def make_app():
         template_path = os.path.join(base_url , "app", "templates"),
         static_path = os.path.join(base_url , "app","static"),
         cookie_secret="demo-cookie-secret-change-me",
-        login_url="/", # 登录页配置
+        login_url="/auth/login", # 登录页配置
         xsrf_cookies = True,
         debug = True
     )
     return tornado.web.Application([
         (r"/" , IndexHandler),
+        (r"/dashboard" , DashboardHandler),
         (r"/auth/login" , LoginHandler),
         (r"/auth/logout" , LogoutHandler),
+        (r"/users", UserPageHandler),
+        (r"/api/users", UserApiHandler),
     ],
       **settings  
     ) 

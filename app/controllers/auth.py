@@ -13,17 +13,9 @@ class LoginHandler(BaseHandler):
     # get : 渲染登录页
     # post:校验用户名和密码，通过后写入secure cookie 并跳转到目标页
     def get(self):
-        # self.write(f"""
-        #            <h3>登录</h3>
-        #            <form method="post" action="/auth/login">
-        #            {self.xsrf_form_html()}
-        #            <input name="username">
-        #            <input name = "password>
-        #            <button type = "submit">登录</button>
-                   
-        #            </form>
-        #            """)
-        self.render("login.html" , title = "登录" , error=None)
+        # 渲染登录页，并传入 next 参数
+        next_url = self.get_argument("next", "/")
+        self.render("login.html" , title = "登录" , error=None, next_url=next_url)
 
     def post(self):
         username = self.get_body_argument("username","" or "").strip()
@@ -42,24 +34,16 @@ class LoginHandler(BaseHandler):
             #        </form>
             #        """)
             return self.render("login.html" , title = "登录" , error="用户名不能为空，输入为无效数据")
-        if UserRepository.vertify_user(username , password):
+        if not UserRepository.vertify_user(username , password):
             self.set_status(401)
-            # return self.write(f"""
-            #        <h3>登录</h3>
-            #        用户名或密码错误
-            #        <form method="post" action="/auth/login">
-            #        {self.xsrf_form_html()}
-            #        <input name="username">
-            #        <input name = "password>
-            #        <button type = "submit">登录</button>
-                   
-            #        </form>
-            #        """)
             return self.render("login.html" , title = "登录" , error="用户名或密码错误")
         
         # 登录成功逻辑
         self.set_secure_cookie("username",username)
-        self.redirect("/")
+        
+        # 获取 next_url 并跳转
+        next_url = self.get_argument("next", "/")
+        self.redirect(next_url)
         
 class LogoutHandler(BaseHandler):
     def post(self):
