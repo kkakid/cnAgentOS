@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- HTML5文档声明，必须写在第一行 -->
+<html lang="zh-CN">
+<head>
+    <!-- 字符编码：UTF-8 防止中文乱码 -->
+    <meta charset="UTF-8">
+    <!-- 视口设置：移动端响应式必备 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 页面标题（浏览器标签栏显示） -->
+    <title>{{title}}</title>
+    <link rel="stylesheet" href="{{static_url('css/base.css')}}">
+    <script src="{{static_url('js/base.js') }}"></script>
+    <style>
+        
+    </style>
+</head>
+<body>
+    <div class = "container">
+        {% block body %}{%end%}
+    </div>
+</body>
+</html>
