@@ -81,3 +81,42 @@ def init_db():
             user = conn.execute("SELECT id FROM users WHERE username = 'admin'").fetchone()
             if user:
                 conn.execute("INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)", (user["id"], role_id))
+        
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS ai_models (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                provider TEXT NOT NULL,
+                base_url TEXT NOT NULL,
+                api_key TEXT NOT NULL,
+                model_name TEXT NOT NULL,
+                is_system INTEGER DEFAULT 0,
+                is_enabled INTEGER DEFAULT 1,
+                description TEXT,
+                sort_order INTEGER DEFAULT 0,
+                create_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime'))
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS model_tokens (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                model_id INTEGER NOT NULL,
+                prompt_tokens INTEGER DEFAULT 0,
+                completion_tokens INTEGER DEFAULT 0,
+                total_tokens INTEGER DEFAULT 0,
+                request_date TEXT NOT NULL,
+                create_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime'))
+            )
+            """
+        )
+        
+        # 初始化一个默认模型（如果不存在）
+        model_count = conn.execute("SELECT count(*) as cnt FROM ai_models").fetchone()["cnt"]
+        if model_count == 0:
+            conn.execute("""
+                INSERT INTO ai_models (name, provider, base_url, api_key, model_name, is_system, description)
+                VALUES ('DeepSeek V3', 'DeepSeek', 'https://api.deepseek.com', 'sk-aigc-92d91ded89cec21ac749538ce43ca87377241ac7', 'deepseek-chat', 1, 'DeepSeek 大语言模型')
+            """)

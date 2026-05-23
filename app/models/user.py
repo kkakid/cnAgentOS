@@ -47,8 +47,44 @@ class UserRepository:
         offset = (page - 1) * limit
         with get_connection() as conn:
             total = conn.execute("select count(*) as cnt from users").fetchone()["cnt"]
-            rows = conn.execute("select id, username, create_ata from users order by id desc limit ? offset ?", (limit, offset)).fetchall()
-            return total, [dict(row) for row in rows]
+            rows = conn.execute('''
+                select u.id, u.username, u.create_ata, 
+                       group_concat(r.name) as role_names,
+                       group_concat(r.id) as role_ids
+                from users u
+                left join user_roles ur on u.id = ur.user_id
+                left join roles r on ur.role_id = r.id
+                group by u.id
+                order by u.id desc
+                limit ? offset ?
+            ''', (limit, offset)).fetchall()
+            result = []
+            for row in rows:
+                d = dict(row)
+                d['role_names'] = d['role_names'] or '无'
+                d['role_ids'] = d['role_ids'] or ''
+                result.append(d)
+            return total, result
+            
+    # 获取用户角色
+    @staticmethod
+    def get_user_roles(user_id: int):
+        with get_connection() as conn:
+            rows = conn.execute("select role_id from user_roles where user_id=?", (user_id,)).fetchall()
+            return [row["role_id"] for row in rows]
+            
+    # 设置用户角色
+    @staticmethod
+    def set_user_roles(user_id: int, role_ids: list):
+        with get_connection() as conn:
+            # 检查是否是admin用户
+            user = conn.execute("select username from users where id=?", (user_id,)).fetchone()
+            if user and user["username"] == "admin":
+                return False  # admin用户不能修改角色
+            conn.execute("delete from user_roles where user_id=?", (user_id,))
+            for role_id in role_ids:
+                conn.execute("insert into user_roles (user_id, role_id) values (?, ?)", (user_id, role_id))
+            return True
             
     # 删除用户
     @staticmethod
@@ -71,6 +107,15 @@ class UserRepository:
     def update_user(user_id: int, username: str, password: str = None):
         try:
             with get_connection() as conn:
+                # 检查是否是admin用户
+                user = conn.execute("select username from users where id=?", (user_id,)).fetchone()
+                if user and user["username"] == "admin":
+                    # admin用户只能改密码，不能改用户名
+                    if username and username != "admin":
+                        return False
+                    if not password:
+                        return False  # admin用户如果没提供密码，则视为无效操作
+                
                 if password:
                     salt = secrets.token_bytes(16)
                     password_hash = _hash_password(password, salt)
@@ -80,3 +125,12 @@ class UserRepository:
             return True
         except sqlite3.IntegrityError:
             return False
+
+    # 检查用户是否可以删除
+    @staticmethod
+    def is_deletable(user_id: int):
+        with get_connection() as conn:
+            user = conn.execute("select username from users where id=?", (user_id,)).fetchone()
+            if user and user["username"] == "admin":
+                return False
+            return True

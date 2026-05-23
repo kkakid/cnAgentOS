@@ -34,8 +34,13 @@
 
         <!-- 行工具栏 -->
         <script type="text/html" id="rowBarDemo">
-            <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
-            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+            {% raw '{{# if(d.username === "admin") { }}' %}
+                <span class="layui-badge layui-bg-gray">系统内置</span>
+                <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="editPwd"><i class="fas fa-key"></i> 改密</a>
+            {% raw '{{# } else { }}' %}
+                <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
+                <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+            {% raw '{{# } }}' %}
         </script>
     </div>
 </div>
@@ -46,7 +51,7 @@
     <div class="layui-form-item">
         <label class="layui-form-label">用户名</label>
         <div class="layui-input-block">
-            <input type="text" name="username" required lay-verify="required" placeholder="请输入用户名" autocomplete="off" class="layui-input">
+            <input type="text" name="username" required lay-verify="required" placeholder="请输入用户名" autocomplete="off" class="layui-input" id="usernameInput">
         </div>
     </div>
     <div class="layui-form-item">
@@ -54,6 +59,17 @@
         <div class="layui-input-block">
             <input type="password" name="password" id="userPassword" placeholder="请输入密码" autocomplete="off" class="layui-input">
             <div class="layui-form-mid layui-word-aux" id="pwdTip">新增时必填；编辑时留空表示不修改密码。</div>
+        </div>
+    </div>
+    <div class="layui-form-item">
+        <label class="layui-form-label">角色</label>
+        <div class="layui-input-block">
+            <select name="role_ids" id="roleSelect" lay-search multiple>
+                <option value="">请选择角色（可多选）</option>
+                {% for role in roles %}
+                <option value="{{ role['id'] }}">{{ role['name'] }}</option>
+                {% end %}
+            </select>
         </div>
     </div>
     <button lay-submit lay-filter="submitUser" id="submitBtn" style="display:none;">提交</button>
@@ -66,6 +82,13 @@ function getCookie(name) {
     var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
     return r ? r[1] : undefined;
 }
+
+// 所有角色数据
+var allRoles = [
+    {% for role in roles %}
+    {id: {{ role['id'] }}, name: "{{ role['name'] }}"},
+    {% end %}
+];
 
 layui.use(['table', 'form', 'layer', 'jquery'], function(){
     var table = layui.table;
@@ -96,7 +119,16 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
         ,cols: [[
             {type: 'checkbox', fixed: 'left'}
             ,{field: 'id', title: 'ID', width: 80, sort: true, fixed: 'left'}
-            ,{field: 'username', title: '用户名'}
+            ,{field: 'username', title: '用户名', width: 150}
+            ,{field: 'role_names', title: '角色', width: 200, templet: function(d){
+                if(!d.role_names || d.role_names === '无') return '<span style="color:#999;">无</span>';
+                var names = d.role_names.split(',');
+                var html = '';
+                for(var i=0; i<names.length; i++){
+                    html += '<span class="layui-badge layui-bg-blue" style="margin-right:5px;">'+names[i]+'</span>';
+                }
+                return html;
+            }}
             ,{field: 'create_ata', title: '创建时间', sort: true}
             ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 150}
         ]]
@@ -113,6 +145,18 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
                 var data = checkStatus.data;
                 if(data.length === 0){
                     layer.msg('请至少选择一行数据');
+                    return;
+                }
+                // 检查是否包含admin
+                var hasAdmin = false;
+                for(var i=0; i<data.length; i++){
+                    if(data[i].username === 'admin'){
+                        hasAdmin = true;
+                        break;
+                    }
+                }
+                if(hasAdmin){
+                    layer.msg('不能删除系统内置用户 admin');
                     return;
                 }
                 layer.confirm('确定要删除选中的 ' + data.length + ' 个用户吗？', function(index){
@@ -132,6 +176,8 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
             });
         } else if(obj.event === 'edit'){
             openUserForm('编辑用户', data);
+        } else if(obj.event === 'editPwd'){
+            openPwdForm(data);
         }
     });
 
@@ -140,16 +186,29 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
         var isEdit = !!data;
         // 表单初始化
         $('#userForm')[0].reset();
+        form.render('select');
         $('#userId').val('');
+        $('#usernameInput').removeAttr('disabled');
         
         if (isEdit) {
+            // 编辑模式：填充用户名，密码非必填
             form.val('userFormFilter', {
                 "id": data.id,
                 "username": data.username
             });
             $('#userPassword').removeAttr('lay-verify');
             $('#pwdTip').text('编辑时留空表示不修改密码。');
+            $('#usernameInput').attr('disabled', 'disabled');
+            
+            // 加载用户已有角色
+            $.get('/api/user_roles?user_id=' + data.id, function(res){
+                if(res.code === 0 && res.data.length > 0){
+                    form.val('userFormFilter', {"role_ids": res.data});
+                    form.render('select');
+                }
+            });
         } else {
+            // 新增模式：密码必填
             $('#userPassword').attr('lay-verify', 'required');
             $('#pwdTip').text('新增时必填。');
         }
@@ -157,7 +216,7 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
         layer.open({
             type: 1,
             title: title,
-            area: ['400px', '300px'],
+            area: ['500px', '350px'],
             content: $('#userForm'),
             btn: ['确定', '取消'],
             yes: function(index, layero){
@@ -166,6 +225,46 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
             },
             btn2: function(index, layero){
                 layer.close(index);
+            }
+        });
+    }
+
+    // 打开修改密码弹窗
+    function openPwdForm(data) {
+        var html = '<form class="layui-form" style="padding:20px;" lay-filter="pwdForm">'
+            + '<input type="hidden" name="id" value="'+data.id+'">'
+            + '<div class="layui-form-item">'
+            + '<label class="layui-form-label">新密码</label>'
+            + '<div class="layui-input-block">'
+            + '<input type="password" name="password" required lay-verify="required" placeholder="请输入新密码" class="layui-input">'
+            + '</div></div>'
+            + '</form>';
+        
+        layer.open({
+            type: 1,
+            title: '修改密码 - ' + data.username,
+            area: ['400px', '200px'],
+            content: html,
+            btn: ['确定', '取消'],
+            yes: function(index, layero){
+                var pwdVal = layero.find('input[name="password"]').val();
+                if(!pwdVal){
+                    layer.msg('密码不能为空');
+                    return;
+                }
+                $.ajax({
+                    url: '/api/users',
+                    type: 'PUT',
+                    data: {id: data.id, username: 'admin', password: pwdVal, role_ids: ''},
+                    success: function(res){
+                        if(res.code === 0){
+                            layer.msg(res.msg, {icon: 1});
+                            layer.close(index);
+                        } else {
+                            layer.msg(res.msg, {icon: 2});
+                        }
+                    }
+                });
             }
         });
     }

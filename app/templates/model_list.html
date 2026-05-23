@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>模型引擎</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body {
+            padding: 20px;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            min-height: 100vh;
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        }
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+        }
+        .page-title {
+            color: #fff;
+            font-size: 24px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .page-title i {
+            color: #7c5cfc;
+        }
+        .model-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+        .model-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 25px;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .model-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(124, 92, 252, 0.15);
+            border-color: rgba(124, 92, 252, 0.3);
+        }
+        .model-card .system-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: linear-gradient(135deg, #7c5cfc, #a78bfa);
+            color: #fff;
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-weight: 500;
+        }
+        .model-card .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .model-card .status-dot.active {
+            background: #4ade80;
+            box-shadow: 0 0 8px rgba(74, 222, 128, 0.5);
+        }
+        .model-card .status-dot.inactive {
+            background: #f87171;
+            box-shadow: 0 0 8px rgba(248, 113, 113, 0.5);
+        }
+        .model-card .provider {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .model-card .model-name {
+            color: #f1f5f9;
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+        .model-card .model-info {
+            color: #64748b;
+            font-size: 13px;
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+        .model-card .model-meta {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 18px;
+            font-size: 12px;
+            color: #94a3b8;
+        }
+        .model-card .model-meta span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .model-card .model-actions {
+            display: flex;
+            gap: 8px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .model-card .model-actions .layui-btn {
+            flex: 1;
+            border-radius: 8px;
+            font-size: 12px;
+            padding: 0 10px;
+            height: 34px;
+            line-height: 34px;
+        }
+        .btn-glow {
+            background: linear-gradient(135deg, #7c5cfc, #6366f1);
+            border: none;
+            color: #fff;
+        }
+        .btn-glow:hover {
+            background: linear-gradient(135deg, #6d4cec, #5558e8);
+            box-shadow: 0 5px 15px rgba(124, 92, 252, 0.3);
+        }
+        .btn-outline-glow {
+            background: transparent;
+            border: 1px solid rgba(124, 92, 252, 0.4);
+            color: #a78bfa;
+        }
+        .btn-outline-glow:hover {
+            background: rgba(124, 92, 252, 0.1);
+            border-color: #7c5cfc;
+        }
+        .btn-test {
+            background: rgba(74, 222, 128, 0.1);
+            border: 1px solid rgba(74, 222, 128, 0.3);
+            color: #4ade80;
+        }
+        .btn-test:hover {
+            background: rgba(74, 222, 128, 0.2);
+        }
+        .empty-state {
+            text-align: center;
+            padding: 80px 0;
+            color: #64748b;
+        }
+        .empty-state i {
+            font-size: 60px;
+            margin-bottom: 20px;
+            color: #475569;
+        }
+        .pagination-wrapper {
+            margin-top: 30px;
+            text-align: center;
+        }
+        .chat-test-area {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            min-height: 200px;
+            max-height: 300px;
+            overflow-y: auto;
+            margin-bottom: 15px;
+            font-size: 14px;
+            color: #e2e8f0;
+            line-height: 1.8;
+        }
+        .chat-test-area .user-msg {
+            color: #7c5cfc;
+            margin-bottom: 8px;
+        }
+        .chat-test-area .assistant-msg {
+            color: #e2e8f0;
+        }
+        .chat-test-area .typing-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 16px;
+            background: #7c5cfc;
+            animation: blink 1s infinite;
+            vertical-align: middle;
+            margin-left: 2px;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+        .token-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+        .token-stat-card {
+            background: rgba(124, 92, 252, 0.1);
+            border: 1px solid rgba(124, 92, 252, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+            text-align: center;
+        }
+        .token-stat-card .value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #7c5cfc;
+        }
+        .token-stat-card .label {
+            font-size: 12px;
+            color: #94a3b8;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="page-header">
+    <div class="page-title">
+        <i class="fas fa-brain"></i> 模型引擎
+    </div>
+    <div>
+        <button class="layui-btn btn-glow" onclick="openModelForm()">
+            <i class="fas fa-plus"></i> 新增模型
+        </button>
+        <button class="layui-btn btn-outline-glow" style="margin-left:10px;" onclick="openTokenStats()">
+            <i class="fas fa-chart-bar"></i> Token 统计
+        </button>
+    </div>
+</div>
+
+<div class="model-grid" id="modelGrid"></div>
+
+<div class="pagination-wrapper" id="paginationWrapper"></div>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+function getCookie(name) {
+    var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
+    return r ? r[1] : undefined;
+}
+
+layui.use(['layer', 'jquery', 'form', 'laypage'], function(){
+    var layer = layui.layer;
+    var $ = layui.jquery;
+    var form = layui.form;
+    var laypage = layui.laypage;
+    var currentPage = 1;
+    var totalPages = 1;
+
+    $.ajaxSetup({
+        beforeSend: function(jqXHR, settings) {
+            var type = settings.type.toUpperCase();
+            if (type !== 'GET' && type !== 'HEAD' && type !== 'OPTIONS') {
+                jqXHR.setRequestHeader("X-XSRFToken", getCookie("_xsrf"));
+            }
+        }
+    });
+
+    function loadModels(page) {
+        currentPage = page || 1;
+        $.get('/api/models?page=' + currentPage + '&limit=6', function(res){
+            if(res.code === 0){
+                renderModels(res.data);
+                totalPages = Math.ceil(res.count / 6);
+                renderPagination(res.count);
+            }
+        });
+    }
+    loadModels(1);
+
+    function renderModels(models) {
+        var html = '';
+        if(models.length === 0){
+            html = '<div class="empty-state" style="grid-column: 1/-1;"><i class="fas fa-cube"></i><p>暂无模型，请点击右上角新增</p></div>';
+        } else {
+            for(var i=0; i<models.length; i++){
+                var m = models[i];
+                html += '<div class="model-card">';
+                if(m.is_system === 1) {
+                    html += '<span class="system-badge"><i class="fas fa-star"></i> 系统默认</span>';
+                }
+                html += '<div class="provider"><span class="status-dot ' + (m.is_enabled ? 'active' : 'inactive') + '"></span>' + m.provider + '</div>';
+                html += '<div class="model-name">' + m.name + '</div>';
+                html += '<div class="model-info">' + (m.description || '暂无描述') + '</div>';
+                html += '<div class="model-meta">';
+                html += '<span><i class="fas fa-link"></i> ' + m.base_url + '</span>';
+                html += '<span><i class="fas fa-cube"></i> ' + m.model_name + '</span>';
+                html += '</div>';
+                html += '<div class="model-actions">';
+                html += '<button class="layui-btn btn-test" onclick="openChatTest(' + m.id + ', \'' + escapeHtml(m.name) + '\')"><i class="fas fa-comment-dots"></i> 测试</button>';
+                if(m.is_system !== 1) {
+                    html += '<button class="layui-btn btn-outline-glow" onclick="toggleModel(' + m.id + ', ' + m.is_enabled + ')"><i class="fas fa-' + (m.is_enabled ? 'eye' : 'eye-slash') + '"></i> ' + (m.is_enabled ? '禁用' : '启用') + '</button>';
+                    html += '<button class="layui-btn btn-outline-glow" onclick="setSystemModel(' + m.id + ')"><i class="fas fa-star"></i> 设为默认</button>';
+                    html += '<button class="layui-btn" style="background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.3);color:#ef4444;" onclick="deleteModel(' + m.id + ', \'' + escapeHtml(m.name) + '\')"><i class="fas fa-trash"></i></button>';
+                } else {
+                    html += '<button class="layui-btn btn-outline-glow" onclick="openModelForm(' + m.id + ')"><i class="fas fa-edit"></i> 编辑</button>';
+                }
+                html += '</div></div>';
+            }
+        }
+        $('#modelGrid').html(html);
+    }
+
+    function escapeHtml(text) {
+        var div = document.createElement('div');
+        div.appendChild(document.createTextNode(text));
+        return div.innerHTML.replace(/'/g, "&#39;").replace(/"/g, "&quot;");
+    }
+
+    function renderPagination(total) {
+        var html = '<div id="laypageDemo"></div>';
+        $('#paginationWrapper').html(html);
+        laypage.render({
+            elem: 'laypageDemo',
+            count: total,
+            limit: 6,
+            curr: currentPage,
+            layout: ['prev', 'page', 'next', 'skip'],
+            theme: '#7c5cfc',
+            jump: function(obj, first){
+                if(!first){
+                    loadModels(obj.curr);
+                }
+            }
+        });
+    }
+
+    window.openModelForm = function(modelId) {
+        var isEdit = !!modelId;
+        var title = isEdit ? '编辑模型' : '新增模型';
+        var content = '<form class="layui-form" style="padding:15px;" lay-filter="modelForm">'
+            + '<input type="hidden" name="id" value="' + (modelId || '') + '">'
+            + '<div class="layui-form-item"><label class="layui-form-label">模型名称</label><div class="layui-input-block"><input type="text" name="name" required lay-verify="required" placeholder="如: DeepSeek V3" class="layui-input"></div></div>'
+            + '<div class="layui-form-item"><label class="layui-form-label">服务商</label><div class="layui-input-block"><input type="text" name="provider" required lay-verify="required" placeholder="如: DeepSeek, OpenAI" class="layui-input"></div></div>'
+            + '<div class="layui-form-item"><label class="layui-form-label">BaseURL</label><div class="layui-input-block"><input type="text" name="base_url" required lay-verify="required" placeholder="如: https://api.deepseek.com" class="layui-input"></div></div>'
+            + '<div class="layui-form-item"><label class="layui-form-label">API Key</label><div class="layui-input-block"><input type="text" name="api_key" required lay-verify="required" placeholder="sk-xxx" class="layui-input"></div></div>'
+            + '<div class="layui-form-item"><label class="layui-form-label">模型名</label><div class="layui-input-block"><input type="text" name="model_name" required lay-verify="required" placeholder="如: deepseek-chat" class="layui-input"></div></div>'
+            + '<div class="layui-form-item layui-form-text"><label class="layui-form-label">描述</label><div class="layui-input-block"><textarea name="description" class="layui-textarea" placeholder="模型描述"></textarea></div></div>'
+            + '<button lay-submit lay-filter="submitModel" style="display:none;"></button>'
+            + '</form>';
+        
+        if(isEdit){
+            $.get('/api/models?page=1&limit=100', function(res){
+                if(res.code === 0){
+                    for(var i=0; i<res.data.length; i++){
+                        if(res.data[i].id === modelId){
+                            form.val('modelForm', res.data[i]);
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+
+        layer.open({
+            type: 1,
+            title: title,
+            area: ['550px', '580px'],
+            content: content,
+            btn: ['确定', '取消'],
+            yes: function(index, layero){
+                layero.find('button[lay-filter="submitModel"]').click();
+            }
+        });
+
+        form.on('submit(submitModel)', function(data){
+            var field = data.field;
+            var type = isEdit ? 'PUT' : 'POST';
+            $.ajax({
+                url: '/api/models',
+                type: type,
+                data: field,
+                success: function(res){
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1});
+                        layer.closeAll();
+                        loadModels(currentPage);
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                }
+            });
+            return false;
+        });
+    };
+
+    window.deleteModel = function(id, name) {
+        layer.confirm('确定要删除模型 [' + name + '] 吗？', function(index){
+            $.ajax({
+                url: '/api/models',
+                type: 'DELETE',
+                data: {id: id},
+                success: function(res){
+                    if(res.code === 0){
+                        layer.msg(res.msg, {icon: 1});
+                        loadModels(currentPage);
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                    layer.close(index);
+                }
+            });
+        });
+    };
+
+    window.toggleModel = function(id, currentStatus) {
+        $.ajax({
+            url: '/api/model_toggle',
+            type: 'POST',
+            data: {id: id},
+            success: function(res){
+                if(res.code === 0){
+                    layer.msg(res.msg, {icon: 1});
+                    loadModels(currentPage);
+                }
+            }
+        });
+    };
+
+    window.setSystemModel = function(id) {
+        $.ajax({
+            url: '/api/model_system',
+            type: 'POST',
+            data: {id: id},
+            success: function(res){
+                if(res.code === 0){
+                    layer.msg(res.msg, {icon: 1});
+                    loadModels(currentPage);
+                }
+            }
+        });
+    };
+
+    window.openChatTest = function(modelId, modelName) {
+        var content = '<div class="chat-test-area" id="chatTestArea"></div>'
+            + '<div class="layui-input-group" style="margin-bottom:10px;">'
+            + '<input type="text" id="chatInput" class="layui-input" placeholder="输入消息进行测试...">'
+            + '</div>'
+            + '<div style="display:flex;gap:10px;">'
+            + '<button class="layui-btn layui-btn-sm" onclick="sendTestMessage(' + modelId + ', false)"><i class="fas fa-paper-plane"></i> 发送</button>'
+            + '<button class="layui-btn layui-btn-sm layui-btn-normal" onclick="sendTestMessage(' + modelId + ', true)"><i class="fas fa-stream"></i> 流式发送</button>'
+            + '</div>';
+        
+        layer.open({
+            type: 1,
+            title: '对话测试 - ' + modelName,
+            area: ['600px', '500px'],
+            content: content,
+            success: function(){
+                $('#chatInput').on('keypress', function(e){
+                    if(e.which === 13){
+                        sendTestMessage(modelId, false);
+                    }
+                });
+            }
+        });
+    };
+
+    window.sendTestMessage = function(modelId, isStream) {
+        var message = $('#chatInput').val().trim();
+        if(!message){
+            layer.msg('请输入消息');
+            return;
+        }
+        $('#chatInput').val('');
+        var area = document.getElementById('chatTestArea');
+        area.innerHTML += '<div class="user-msg"><strong>你:</strong> ' + escapeHtml(message) + '</div>';
+        area.innerHTML += '<div class="assistant-msg" id="assistantMsg"><strong>AI:</strong> </div>';
+        area.scrollTop = area.scrollHeight;
+        
+        var msgEl = document.getElementById('assistantMsg');
+        
+        if(isStream) {
+            msgEl.innerHTML = '<strong>AI:</strong> <span class="typing-cursor"></span>';
+            var xhr = new XMLHttpRequest();
+            xhr.open('POST', '/api/model_chat_test?model_id=' + modelId + '&stream=true');
+            xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+            xhr.setRequestHeader('X-XSRFToken', getCookie('_xsrf'));
+            xhr.send('message=' + encodeURIComponent(message));
+            
+            var fullContent = '';
+            xhr.onprogress = function(){
+                var lines = xhr.responseText.split('\n');
+                for(var i=0; i<lines.length; i++){
+                    if(lines[i].startsWith('data: ')){
+                        var data = lines[i].substring(6);
+                        if(data === '[DONE]') continue;
+                        try {
+                            var parsed = JSON.parse(data);
+                            if(parsed.content) {
+                                fullContent += parsed.content;
+                                msgEl.innerHTML = '<strong>AI:</strong> ' + escapeHtml(fullContent) + '<span class="typing-cursor"></span>';
+                                area.scrollTop = area.scrollHeight;
+                            }
+                        } catch(e) {}
+                    }
+                }
+            };
+            xhr.onload = function(){
+                msgEl.innerHTML = '<strong>AI:</strong> ' + escapeHtml(fullContent);
+                area.scrollTop = area.scrollHeight;
+            };
+        } else {
+            msgEl.innerHTML = '<strong>AI:</strong> <span class="typing-cursor"></span>';
+            $.ajax({
+                url: '/api/model_chat_test?model_id=' + modelId,
+                type: 'POST',
+                data: {message: message},
+                success: function(res){
+                    if(res.content){
+                        msgEl.innerHTML = '<strong>AI:</strong> ' + escapeHtml(res.content);
+                        if(res.tokens) {
+                            msgEl.innerHTML += '<br><span style="color:#64748b;font-size:12px;">Tokens: ' + res.tokens.total + ' (prompt: ' + res.tokens.prompt + ', completion: ' + res.tokens.completion + ')</span>';
+                        }
+                    } else {
+                        msgEl.innerHTML = '<strong>AI:</strong> <span style="color:#ef4444;">' + (res.error || '请求失败') + '</span>';
+                    }
+                    area.scrollTop = area.scrollHeight;
+                },
+                error: function(){
+                    msgEl.innerHTML = '<strong>AI:</strong> <span style="color:#ef4444;">请求失败</span>';
+                    area.scrollTop = area.scrollHeight;
+                }
+            });
+        }
+    };
+
+    window.openTokenStats = function() {
+        $.get('/api/model_token_stats?days=30', function(res){
+            if(res.code === 0){
+                var totalPrompt = 0, totalCompletion = 0, totalAll = 0;
+                for(var i=0; i<res.data.length; i++){
+                    totalPrompt += res.data[i].prompt_tokens || 0;
+                    totalCompletion += res.data[i].completion_tokens || 0;
+                    totalAll += res.data[i].total_tokens || 0;
+                }
+                var content = '<div class="token-stats">'
+                    + '<div class="token-stat-card"><div class="value">' + totalPrompt + '</div><div class="label">Prompt Tokens</div></div>'
+                    + '<div class="token-stat-card"><div class="value">' + totalCompletion + '</div><div class="label">Completion Tokens</div></div>'
+                    + '<div class="token-stat-card"><div class="value">' + totalAll + '</div><div class="label">Total Tokens</div></div>'
+                    + '</div>'
+                    + '<table class="layui-table" style="font-size:12px;"><thead><tr><th>模型</th><th>日期</th><th>Prompt</th><th>Completion</th><th>Total</th></tr></thead><tbody>';
+                for(var i=0; i<res.data.length; i++){
+                    var d = res.data[i];
+                    content += '<tr><td>' + (d.model_name || '-') + '</td><td>' + d.request_date + '</td><td>' + d.prompt_tokens + '</td><td>' + d.completion_tokens + '</td><td>' + d.total_tokens + '</td></tr>';
+                }
+                content += '</tbody></table>';
+                
+                layer.open({
+                    type: 1,
+                    title: 'Token 使用统计 (近30天)',
+                    area: ['700px', '500px'],
+                    content: content
+                });
+            }
+        });
+    };
+});
+</script>
+</body>
+</html>

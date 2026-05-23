@@ -13,3 +13,74 @@
 - 功能管理：将菜单侧功能化，实现动态管理所有功能模块
 - 权限管理：
 - 角色管理：
+
+任务三：
+继续后端-管理侧功能模块的开发
+- 用户管理优化：需要增加角色设置，其中admin用户为默认系统用户，角色为超级管理员，该用户不能修改和删除，只能改密码。
+- 用户管理列表：增加列显示角色信息
+
+开发限制：
+- 遵循前置任务开发成果及要求完成功能模块的实现，保证开发的一致性。
+
+任务四：
+继续后端-管理侧功能模块的开发
+- 模型引擎：
+-- 实现以橱窗列表的页面风格，
+-- 实现动态新增/修改/删除模型服务，
+-- 支持可视化配置满足openai-api范式的模型接入及接口调用服务，
+-- 支持模型token统计（可视化），支持分页一行3列，6条数据为一列，由于设计到AI大模型，风格可以炫酷、高级感强，
+-- 支持对新增的模型进行对话测试功能，
+-- 支持设置模型为系统模式（如果为默认，则全局优先调用该模型）
+-- 模型响应支持SSE（流式响应）
+
+以下为模型服务代码示例：
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    api_key="YOUR_API_KEY",
+    base_url=""
+)
+
+response = client.chat.completions.create(
+    model="deepseek-v3",
+    messages=[{"role": "user", "content": "你好"}]
+)
+print(response.choices[0].message.content)
+```
+
+以下为APIkey:
+`apikey=sk-aigc-92d91ded89cec21ac749538ce43ca87377241ac7`
+
+任务五:
+继续后端-管理侧功能模块的开发
+- 瞭望管理:这是一个通过大模型+AI实现的智能数据采集模块，支持新增瞭望数据源管理和采集功能，以下为具体功能需求或要求:
+-- 瞭望数据源管理:该功能是一个动态可视化规则配置功能，支持新增/删除/修改采集源的规则，我这里给你提供一个采集源，你通过分析实现动态管理，如下:
+
+百度新闻采集源:
+1、采集入口URL:
+`https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&rsv_dl=ns_pc&word={关键字}`
+`https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&rsv_dl=ns_pc&word={关键字}&pn={分页步进，默认0=第一页，10=第二页，20=第三页......}`
+
+2、采集requestheader:
+```
+GET /ztbox?action=zpblog&appname=pcsearch&v=2.0&data=%7B%22cateid%22%3A%2299%22%2C%22actiondata%22%3A%7B%22id%22%3A19134%2C%22type%22%3A%220%22%2C%22timestamp%22%3A1779527977255%2C%22content%22%3A%7B%22page%22%3A%22home%22%2C%22source%22%3A%22%22%2C%22from%22%3A%22search%22%2C%22type%22%3A%22show%22%2C%22value%22%3A%22subcard%22%2C%22ext%22%3A%7B%22qid%22%3A%22d59cc36700017544%22%2C%22rsv_dl%22%3A%22tb_pre%22%2C%22query%22%3A%22%E5%9B%9B%E5%B7%9D%E5%86%9C%E4%B8%9A%E5%A4%A7%E5%AD%A6%22%2C%22card_type%22%3A%22ala%22%2C%22valueInfo%22%3A%5B%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527884379%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22image_video%22%2C%22type%22%3A4%7D%7D%2C%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527884379%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22image_video%22%2C%22type%22%3A7%7D%7D%2C%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527977217%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22baike%22%7D%7D%2C%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527977235%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22address%22%7D%7D%2C%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527977255%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22recruit%22%7D%7D%5D%7D%7D%7D%7D HTTP/1.1
+Accept: image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8
+Accept-Encoding: gzip, deflate, br, zstd
+Accept-Language: zh-CN,zh;q=0.9
+Cache-Control: no-cache
+Connection: keep-alive
+Cookie: PSTM=1758550489; BIDUPSID=4FDA2BA717791E7281595A7C798CB1B6; BAIDUID=5B55E33914AD9DB6F0C802A36905C372:FG=1; MCITY=-%3A; BDUSS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; BDUSS_BFESS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; H_PS_PSSID=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; H_WISE_SIDS=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; BDORZ=B490B5EBF6F3CD402E515D22BCDA1598; PSINO=7; BAIDUID_BFESS=5B55E33914AD9DB6F0C802A36905C372:FG=1; delPer=0
+Host: mbd.baidu.com
+Pragma: no-cache
+Referer: https://www.baidu.com/
+Sec-Fetch-Dest: image
+Sec-Fetch-Mode: no-cors
+Sec-Fetch-Site: same-site
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36
+sec-ch-ua: "Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "Windows"
+```
+根据以上采集源，你需要开发一套可动态接收参数的功能模块，以提供后续批量采集功能时调用。
+- 瞭望采集：开发一个类似搜索引擎的界面，输入框下方提供采集源的动态选择功能（开关样式），该界面要求独立设计风格，不与layui风格同步，炫酷，好看，用户交互体验简单，另外在采集源的选择面板下，提供参数配置：一次有效采集数量和页数（与URL中的参数同步）
