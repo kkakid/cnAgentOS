@@ -12,6 +12,8 @@ from tornado.httpserver import HTTPServer
 from app.controllers.auth import LoginHandler,LogoutHandler
 from app.controllers.home import IndexHandler, DashboardHandler
 from app.controllers.user import UserPageHandler, UserApiHandler
+from app.controllers.role import RolePageHandler, RoleApiHandler, RoleFunctionApiHandler
+from app.controllers.function import FunctionPageHandler, FunctionApiHandler
 # 引入db - model层
 from app.models.db import init_db
 
@@ -74,6 +76,11 @@ def make_app():
         (r"/auth/logout" , LogoutHandler),
         (r"/users", UserPageHandler),
         (r"/api/users", UserApiHandler),
+        (r"/roles", RolePageHandler),
+        (r"/api/roles", RoleApiHandler),
+        (r"/api/role_functions", RoleFunctionApiHandler),
+        (r"/functions", FunctionPageHandler),
+        (r"/api/functions", FunctionApiHandler),
     ],
       **settings  
     ) 

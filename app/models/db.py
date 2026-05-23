@@ -22,7 +22,62 @@ def init_db():
                 username TEXT NOT NULL UNIQUE,
                 password_hash TEXT NOT NULL,
                 salt TEXT NOT NULL,
-                create_ata TEXT NOT NULL DEFAULT(datetime('now'))
+                create_ata TEXT NOT NULL DEFAULT(datetime('now', 'localtime'))
             )
             """
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS roles (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                description TEXT,
+                is_system INTEGER DEFAULT 0,
+                create_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime'))
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS functions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                parent_id INTEGER DEFAULT 0,
+                name TEXT NOT NULL,
+                url TEXT,
+                icon TEXT,
+                sort_order INTEGER DEFAULT 0,
+                create_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime'))
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS role_functions (
+                role_id INTEGER NOT NULL,
+                function_id INTEGER NOT NULL,
+                PRIMARY KEY (role_id, function_id)
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_roles (
+                user_id INTEGER NOT NULL,
+                role_id INTEGER NOT NULL,
+                PRIMARY KEY (user_id, role_id)
+            )
+            """
+        )
+        
+        # 初始化超级管理员角色
+        role = conn.execute("SELECT id FROM roles WHERE name = '超级管理员'").fetchone()
+        if not role:
+            conn.execute("INSERT INTO roles (name, description, is_system) VALUES ('超级管理员', '系统默认超级管理员，拥有所有权限', 1)")
+            
+        # 绑定admin用户到超级管理员角色
+        role_row = conn.execute("SELECT id FROM roles WHERE name = '超级管理员'").fetchone()
+        if role_row:
+            role_id = role_row["id"]
+            user = conn.execute("SELECT id FROM users WHERE username = 'admin'").fetchone()
+            if user:
+                conn.execute("INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)", (user["id"], role_id))

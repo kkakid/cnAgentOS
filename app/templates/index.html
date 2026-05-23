@@ -60,21 +60,26 @@
 
     <div class="layui-side layui-bg-black">
         <div class="layui-side-scroll">
-            <!-- 左侧导航区域（可配合layui已有的垂直导航） -->
+            <!-- 左侧导航区域 -->
             <ul class="layui-nav layui-nav-tree" lay-filter="test">
+                {% for menu in menus %}
                 <li class="layui-nav-item layui-nav-itemed">
-                    <a class="" href="javascript:;"><i class="fas fa-cogs fa-fw"></i> 系统管理</a>
+                    <a href="javascript:;" {% if menu.get('url') %}onclick="document.getElementById('main-iframe').src='{{ menu['url'] }}'"{% end %}>
+                        {% if menu.get('icon') %}<i class="{{ menu['icon'] }} fa-fw"></i> {% end %}{{ menu['name'] }}
+                    </a>
+                    {% if menu.get('children') %}
                     <dl class="layui-nav-child">
-                        <dd><a href="javascript:;" onclick="document.getElementById('main-iframe').src='/users'"><i class="fas fa-users fa-fw"></i> 用户管理</a></dd>
-                        <dd><a href="javascript:;"><i class="fas fa-user-shield fa-fw"></i> 角色管理</a></dd>
+                        {% for child in menu['children'] %}
+                        <dd>
+                            <a href="javascript:;" onclick="document.getElementById('main-iframe').src='{{ child['url'] }}'">
+                                {% if child.get('icon') %}<i class="{{ child['icon'] }} fa-fw"></i> {% end %}{{ child['name'] }}
+                            </a>
+                        </dd>
+                        {% end %}
                     </dl>
+                    {% end %}
                 </li>
-                <li class="layui-nav-item">
-                    <a href="javascript:;"><i class="fas fa-robot fa-fw"></i> 模型引擎</a>
-                    <dl class="layui-nav-child">
-                        <dd><a href="javascript:;">模型配置</a></dd>
-                    </dl>
-                </li>
+                {% end %}
             </ul>
         </div>
     </div>
