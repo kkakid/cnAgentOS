@@ -518,13 +518,20 @@ layui.use(['layer', 'jquery', 'form', 'laypage'], function(){
                         if(res.tokens) {
                             msgEl.innerHTML += '<br><span style="color:#64748b;font-size:12px;">Tokens: ' + res.tokens.total + ' (prompt: ' + res.tokens.prompt + ', completion: ' + res.tokens.completion + ')</span>';
                         }
+                    } else if(res.error) {
+                        msgEl.innerHTML = '<strong>AI:</strong> <span style="color:#ef4444;">' + escapeHtml(res.error) + '</span>';
                     } else {
-                        msgEl.innerHTML = '<strong>AI:</strong> <span style="color:#ef4444;">' + (res.error || '请求失败') + '</span>';
+                        msgEl.innerHTML = '<strong>AI:</strong> <span style="color:#ef4444;">请求失败</span>';
                     }
                     area.scrollTop = area.scrollHeight;
                 },
-                error: function(){
-                    msgEl.innerHTML = '<strong>AI:</strong> <span style="color:#ef4444;">请求失败</span>';
+                error: function(xhr){
+                    var errorMsg = '请求失败';
+                    try {
+                        var res = JSON.parse(xhr.responseText);
+                        if(res.error) errorMsg = res.error;
+                    } catch(e) {}
+                    msgEl.innerHTML = '<strong>AI:</strong> <span style="color:#ef4444;">' + escapeHtml(errorMsg) + '</span>';
                     area.scrollTop = area.scrollHeight;
                 }
             });

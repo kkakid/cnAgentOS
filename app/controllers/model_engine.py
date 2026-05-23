@@ -1,8 +1,8 @@
 import json
 import tornado.web
 import tornado.gen
+import tornado.httpclient
 from tornado.iostream import StreamClosedError
-from openai import OpenAI, AsyncOpenAI
 import datetime
 import asyncio
 from app.controllers.base import BaseHandler
@@ -105,8 +105,7 @@ class ModelTokenStatsHandler(BaseHandler):
 
 class ModelChatTestHandler(BaseHandler):
     @tornado.web.authenticated
-    @tornado.gen.coroutine
-    def post(self):
+    async def post(self):
         model_id = int(self.get_argument("model_id", 0))
         message = self.get_argument("message", "").strip()
         use_stream = self.get_argument("stream", "false").lower() == "true"
@@ -133,79 +132,143 @@ class ModelChatTestHandler(BaseHandler):
             return
         
         try:
-            client = OpenAI(
-                api_key=model_config["api_key"],
-                base_url=model_config["base_url"]
-            )
-            
             if use_stream:
-                # 流式响应
-                response = client.chat.completions.create(
-                    model=model_config["model_name"],
-                    messages=[{"role": "user", "content": message}],
-                    stream=True
-                )
-                
-                total_prompt_tokens = 0
-                total_completion_tokens = 0
+                # 使用 httpx 异步客户端实现真正的 SSE 流式响应
+                import httpx
                 
                 self.set_header("Content-Type", "text/event-stream")
                 self.set_header("Cache-Control", "no-cache")
                 self.set_header("Connection", "keep-alive")
                 self.set_header("X-Accel-Buffering", "no")
+                self.set_header("Access-Control-Allow-Origin", "*")
                 
-                full_content = ""
-                for chunk in response:
-                    if chunk.choices and chunk.choices[0].delta.content:
-                        content = chunk.choices[0].delta.content
-                        full_content += content
-                        data = json.dumps({"content": content}, ensure_ascii=False)
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    async with client.stream(
+                        "POST",
+                        model_config["base_url"].rstrip("/") + "/chat/completions",
+                        json={
+                            "model": model_config["model_name"],
+                            "messages": [{"role": "user", "content": message}],
+                            "stream": True
+                        },
+                        headers={
+                            "Authorization": "Bearer " + model_config["api_key"],
+                            "Content-Type": "application/json"
+                        }
+                    ) as response:
+                        # 先检查响应状态码
+                        if response.status_code != 200:
+                            error_text = await response.aread()
+                            error_info = error_text.decode("utf-8", errors="ignore")
+                            try:
+                                err_json = json.loads(error_info)
+                                if err_json.get("error"):
+                                    error_info = err_json["error"].get("message", error_info)
+                            except Exception:
+                                pass
+                            self.set_status(500)
+                            self.write({"error": f"HTTP {response.status_code}: {error_info}"})
+                            return
+                        
+                        self.set_header("Content-Type", "text/event-stream")
+                        self.set_header("Cache-Control", "no-cache")
+                        self.set_header("Connection", "keep-alive")
+                        self.set_header("X-Accel-Buffering", "no")
+                        self.set_header("Access-Control-Allow-Origin", "*")
+                        
+                        prompt_tokens = 0
+                        completion_tokens = 0
+                        
+                        async for line in response.aiter_lines():
+                            if not line.startswith("data: "):
+                                continue
+                            data = line[6:].strip()
+                            if data == "[DONE]":
+                                break
+                            try:
+                                chunk = json.loads(data)
+                                if chunk.get("choices"):
+                                    delta = chunk["choices"][0].get("delta", {})
+                                    if delta.get("content"):
+                                        content = delta["content"]
+                                        try:
+                                            self.write(f"data: {json.dumps({'content': content}, ensure_ascii=False)}\n\n")
+                                            await self.flush()
+                                        except StreamClosedError:
+                                            break
+                                # 提取 token 统计
+                                if chunk.get("usage"):
+                                    prompt_tokens = chunk["usage"].get("prompt_tokens", 0)
+                                    completion_tokens = chunk["usage"].get("completion_tokens", 0)
+                            except json.JSONDecodeError:
+                                pass
+                        
+                        # 记录 token
+                        if prompt_tokens > 0 or completion_tokens > 0:
+                            AIModelRepository.record_tokens(model_config["id"], prompt_tokens, completion_tokens)
+                        
+                        # 发送结束标记
                         try:
-                            self.write(f"data: {data}\n\n")
-                            yield self.flush()
+                            self.write("data: [DONE]\n\n")
+                            await self.flush()
                         except StreamClosedError:
-                            break
-                    # 获取 token 统计
-                    if hasattr(chunk, 'usage') and chunk.usage:
-                        total_prompt_tokens = chunk.usage.prompt_tokens
-                        total_completion_tokens = chunk.usage.completion_tokens
-                
-                # 记录 token
-                if total_prompt_tokens > 0 or total_completion_tokens > 0:
-                    AIModelRepository.record_tokens(model_config["id"], total_prompt_tokens, total_completion_tokens)
-                
-                # 发送结束标记
-                try:
-                    self.write(f"data: [DONE]\n\n")
-                    yield self.flush()
-                except StreamClosedError:
-                    pass
+                            pass
+                            
             else:
-                # 非流式响应
-                response = client.chat.completions.create(
-                    model=model_config["model_name"],
-                    messages=[{"role": "user", "content": message}]
-                )
+                # 非流式响应 - 使用 httpx 异步调用
+                import httpx
                 
-                content = response.choices[0].message.content
-                
-                # 记录 token
-                if response.usage:
-                    AIModelRepository.record_tokens(
-                        model_config["id"],
-                        response.usage.prompt_tokens,
-                        response.usage.completion_tokens
+                async with httpx.AsyncClient(timeout=60.0) as client:
+                    resp = await client.post(
+                        model_config["base_url"].rstrip("/") + "/chat/completions",
+                        json={
+                            "model": model_config["model_name"],
+                            "messages": [{"role": "user", "content": message}]
+                        },
+                        headers={
+                            "Authorization": "Bearer " + model_config["api_key"],
+                            "Content-Type": "application/json"
+                        }
                     )
-                
-                self.write({
-                    "code": 0,
-                    "content": content,
-                    "tokens": {
-                        "prompt": response.usage.prompt_tokens,
-                        "completion": response.usage.completion_tokens,
-                        "total": response.usage.total_tokens
-                    }
-                })
+                    
+                    if resp.status_code != 200:
+                        error_info = resp.text
+                        try:
+                            err_json = resp.json()
+                            if err_json.get("error"):
+                                error_info = err_json["error"].get("message", error_info)
+                        except Exception:
+                            pass
+                        self.set_status(500)
+                        self.write({"error": f"HTTP {resp.status_code}: {error_info}"})
+                        return
+                    
+                    result = resp.json()
+                    
+                    if not result.get("choices"):
+                        self.set_status(500)
+                        self.write({"error": "API 返回格式异常: " + json.dumps(result, ensure_ascii=False)})
+                        return
+                    
+                    content = result["choices"][0]["message"]["content"]
+                    
+                    # 记录 token
+                    if "usage" in result:
+                        AIModelRepository.record_tokens(
+                            model_config["id"],
+                            result["usage"].get("prompt_tokens", 0),
+                            result["usage"].get("completion_tokens", 0)
+                        )
+                    
+                    self.write({
+                        "code": 0,
+                        "content": content,
+                        "tokens": {
+                            "prompt": result["usage"].get("prompt_tokens", 0),
+                            "completion": result["usage"].get("completion_tokens", 0),
+                            "total": result["usage"].get("total_tokens", 0)
+                        }
+                    })
                 
         except Exception as e:
             self.set_status(500)

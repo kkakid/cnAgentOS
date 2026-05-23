@@ -118,5 +118,5 @@ def init_db():
         if model_count == 0:
             conn.execute("""
                 INSERT INTO ai_models (name, provider, base_url, api_key, model_name, is_system, description)
-                VALUES ('DeepSeek V3', 'DeepSeek', 'https://api.deepseek.com', 'sk-aigc-92d91ded89cec21ac749538ce43ca87377241ac7', 'deepseek-chat', 1, 'DeepSeek 大语言模型')
+                VALUES ('deepseek-r1-distill-qwen-7b', 'AIToolCore', 'https://aigc-api.aitoolcore.com/api/v1', 'sk-aigc-92d91ded89cec21ac749538ce43ca87377241ac7', 'deepseek-r1-distill-qwen-7b', 1, 'deepseek-r1-distill-qwen-7b')
             """)
