@@ -6,353 +6,462 @@
     <title>瞭望采集</title>
     <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-deep: #06060f;
+            --bg-card: rgba(255,255,255,0.03);
+            --border-subtle: rgba(255,255,255,0.06);
+            --border-active: rgba(72,149,239,0.4);
+            --text-primary: #e8e8ed;
+            --text-secondary: #8b8fa3;
+            --text-muted: #5a5d72;
+            --accent-blue: #4895ef;
+            --accent-purple: #7c5cfc;
+            --accent-teal: #00c8b4;
+            --accent-red: #ef4444;
+            --glow-blue: rgba(72,149,239,0.15);
+            --glow-purple: rgba(124,92,252,0.1);
+        }
+
+        * { margin:0; padding:0; box-sizing:border-box; }
         body {
             min-height: 100vh;
-            background: linear-gradient(135deg, #0c0c1e 0%, #1a1a3e 30%, #0d0d2b 70%, #050510 100%);
-            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
-            color: #e0e0e0;
+            background: var(--bg-deep);
+            font-family: 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+            color: var(--text-primary);
             overflow-x: hidden;
             position: relative;
+            -webkit-font-smoothing: antialiased;
         }
-        body::before {
-            content: '';
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
+
+        /* Ambient background layers */
+        .bg-layer {
+            position: fixed; inset: 0; pointer-events: none; z-index: 0;
+        }
+        .bg-layer.gradient {
+            background:
+                radial-gradient(ellipse 1200px 800px at 15% 40%, rgba(72,149,239,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 900px 700px at 80% 15%, rgba(124,92,252,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse 1000px 600px at 50% 85%, rgba(0,200,180,0.03) 0%, transparent 60%),
+                radial-gradient(ellipse 600px 500px at 60% 50%, rgba(72,149,239,0.02) 0%, transparent 50%);
+        }
+        .bg-layer.grid {
             background-image:
-                radial-gradient(ellipse at 20% 50%, rgba(72, 149, 239, 0.08) 0%, transparent 50%),
-                radial-gradient(ellipse at 80% 20%, rgba(120, 80, 255, 0.06) 0%, transparent 50%),
-                radial-gradient(ellipse at 50% 80%, rgba(0, 200, 180, 0.05) 0%, transparent 50%);
-            pointer-events: none;
-            z-index: 0;
+                linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.012) 1px, transparent 1px);
+            background-size: 60px 60px;
+            mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, black 30%, transparent 70%);
+            -webkit-mask-image: radial-gradient(ellipse 80% 80% at 50% 40%, black 30%, transparent 70%);
         }
-        /* 星空粒子效果 */
-        .stars {
-            position: fixed;
-            top: 0; left: 0;
-            width: 100%; height: 100%;
-            pointer-events: none;
-            z-index: 0;
+
+        /* Canvas particles */
+        #particlesCanvas {
+            position: fixed; inset: 0; pointer-events: none; z-index: 0;
         }
-        .stars::before, .stars::after {
-            content: '';
-            position: absolute;
-            width: 2px; height: 2px;
-            background: #fff;
-            border-radius: 50%;
-            box-shadow:
-                100px 200px 0 #fff, 300px 100px 0 rgba(255,255,255,0.5),
-                500px 300px 0 #fff, 700px 150px 0 rgba(255,255,255,0.3),
-                900px 250px 0 #fff, 150px 400px 0 rgba(255,255,255,0.6),
-                400px 500px 0 #fff, 600px 450px 0 rgba(255,255,255,0.4),
-                800px 380px 0 #fff, 1000px 200px 0 rgba(255,255,255,0.7),
-                200px 600px 0 #fff, 450px 550px 0 rgba(255,255,255,0.5),
-                750px 500px 0 #fff, 950px 450px 0 rgba(255,255,255,0.3);
-            animation: twinkle 4s ease-in-out infinite alternate;
+
+        /* Main container */
+        .main-container {
+            position: relative; z-index: 1;
+            max-width: 860px; margin: 0 auto;
+            padding: 50px 24px 40px;
         }
-        .stars::after {
-            animation-delay: 2s;
-            transform: translateX(50px) translateY(30px);
+
+        /* Header */
+        .header {
+            text-align: center; margin-bottom: 48px;
         }
-        @keyframes twinkle {
-            0% { opacity: 0.3; }
-            100% { opacity: 0.8; }
-        }
-        .container {
+        .logo-icon {
+            display: inline-block; width: 64px; height: 64px; line-height: 64px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, rgba(72,149,239,0.15), rgba(124,92,252,0.15));
+            border: 1px solid rgba(255,255,255,0.08);
+            margin-bottom: 16px;
+            font-size: 26px;
+            background-clip: padding-box;
             position: relative;
-            z-index: 1;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 60px 20px 40px;
-            text-align: center;
         }
-        .logo {
-            font-size: 28px;
-            font-weight: 700;
-            margin-bottom: 8px;
-            background: linear-gradient(135deg, #4895ef, #7c5cfc, #00c8b4);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
+        .logo-icon::after {
+            content: '';
+            position: absolute; inset: -1px; border-radius: 21px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple), var(--accent-teal));
+            z-index: -1; opacity: 0.4; filter: blur(8px);
+        }
+        .logo-title {
+            font-size: 30px; font-weight: 700; letter-spacing: 5px;
+            background: linear-gradient(135deg, #4895ef 0%, #a78bfa 40%, #00c8b4 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
             background-clip: text;
-            letter-spacing: 4px;
         }
-        .subtitle {
-            font-size: 13px;
-            color: #6b7280;
-            margin-bottom: 50px;
-            letter-spacing: 2px;
+        .logo-subtitle {
+            font-size: 13px; color: var(--text-muted);
+            letter-spacing: 4px; margin-top: 6px;
         }
-        /* 搜索框 */
+
+        /* Search section */
+        .search-section {
+            position: relative; margin-bottom: 28px;
+        }
         .search-wrapper {
             position: relative;
-            margin-bottom: 30px;
         }
-        .search-box {
-            width: 100%;
-            max-width: 650px;
-            padding: 16px 60px 16px 24px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 50px;
-            color: #e0e0e0;
-            font-size: 16px;
-            outline: none;
-            transition: all 0.3s ease;
-            backdrop-filter: blur(10px);
+        .search-input {
+            width: 100%; padding: 18px 140px 18px 28px;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 60px;
+            color: var(--text-primary);
+            font-size: 17px; outline: none;
+            transition: all 0.35s cubic-bezier(0.4,0,0.2,1);
+            letter-spacing: 1px;
         }
-        .search-box::placeholder {
-            color: #4b5563;
-        }
-        .search-box:focus {
-            border-color: rgba(72, 149, 239, 0.5);
-            box-shadow: 0 0 30px rgba(72, 149, 239, 0.15), 0 0 60px rgba(124, 92, 252, 0.1);
-            background: rgba(255, 255, 255, 0.08);
+        .search-input::placeholder { color: var(--text-muted); letter-spacing: 2px; }
+        .search-input:focus {
+            border-color: var(--border-active);
+            background: rgba(255,255,255,0.06);
+            box-shadow: 0 0 30px var(--glow-blue), 0 0 80px rgba(124,92,252,0.06),
+                        inset 0 0 30px rgba(72,149,239,0.03);
         }
         .search-btn {
-            position: absolute;
-            right: 6px;
-            top: 50%;
-            transform: translateY(-50%);
-            width: 48px;
-            height: 48px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #4895ef, #7c5cfc);
-            border: none;
-            color: #fff;
-            font-size: 18px;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+            height: 50px; padding: 0 28px;
+            border-radius: 50px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+            border: none; color: #fff;
+            font-size: 16px; font-weight: 600;
+            cursor: pointer; letter-spacing: 2px;
+            transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+            display: flex; align-items: center; gap: 8px;
         }
         .search-btn:hover {
-            transform: translateY(-50%) scale(1.05);
-            box-shadow: 0 5px 20px rgba(72, 149, 239, 0.4);
+            transform: translateY(-50%) scale(1.03);
+            box-shadow: 0 8px 30px rgba(72,149,239,0.35), 0 0 60px rgba(124,92,252,0.15);
         }
+        .search-btn:active { transform: translateY(-50%) scale(0.98); }
         .search-btn:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            transform: translateY(-50%);
+            opacity: 0.5; cursor: not-allowed; transform: translateY(-50%);
+            box-shadow: none;
         }
-        /* 采集源选择面板 */
-        .source-panel {
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            border-radius: 16px;
-            padding: 24px;
+        .search-btn .btn-spinner {
+            display: none; width: 18px; height: 18px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: #fff; border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        .search-btn.loading .btn-text { display: none; }
+        .search-btn.loading .btn-spinner { display: inline-block; }
+        .search-btn.loading .btn-icon { display: none; }
+
+        /* Quick tags */
+        .quick-tags {
+            display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;
+            margin-bottom: 32px;
+        }
+        .quick-tag {
+            padding: 6px 18px; border-radius: 30px;
+            background: rgba(255,255,255,0.03);
+            border: 1px solid rgba(255,255,255,0.06);
+            color: var(--text-secondary); font-size: 12px;
+            cursor: pointer; transition: all 0.25s ease;
+            letter-spacing: 1px;
+        }
+        .quick-tag:hover {
+            background: rgba(72,149,239,0.1); border-color: rgba(72,149,239,0.25);
+            color: var(--accent-blue);
+        }
+
+        /* Source panel */
+        .panel {
+            background: var(--bg-card);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px; padding: 24px 28px;
             margin-bottom: 20px;
-            backdrop-filter: blur(10px);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
         }
-        .panel-title {
-            font-size: 14px;
-            color: #9ca3af;
-            margin-bottom: 16px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            text-align: left;
+        .panel-header {
+            display: flex; align-items: center; gap: 10px;
+            margin-bottom: 18px;
         }
-        .panel-title i {
-            color: #7c5cfc;
+        .panel-header .dot {
+            width: 8px; height: 8px; border-radius: 50%;
+            background: var(--accent-purple);
+            box-shadow: 0 0 8px var(--accent-purple);
         }
-        .source-list {
-            display: flex;
-            flex-wrap: wrap;
+        .panel-header .panel-title {
+            font-size: 14px; color: var(--text-secondary);
+            letter-spacing: 2px; font-weight: 500;
+        }
+        .panel-header .source-count {
+            margin-left: auto; font-size: 11px; color: var(--text-muted);
+            background: rgba(255,255,255,0.03); padding: 3px 12px; border-radius: 20px;
+            letter-spacing: 1px;
+        }
+        .source-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
             gap: 10px;
-            justify-content: center;
         }
-        /* 开关样式 */
-        .source-switch {
+        /* Source toggle card */
+        .source-card {
             position: relative;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            user-select: none;
-            padding: 8px 16px;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 30px;
+            display: flex; align-items: center; gap: 12px;
+            padding: 14px 18px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 14px;
+            cursor: pointer; user-select: none;
+            transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+        }
+        .source-card:hover {
+            background: rgba(255,255,255,0.05);
+            border-color: rgba(255,255,255,0.1);
+        }
+        .source-card.active {
+            background: rgba(72,149,239,0.08);
+            border-color: rgba(72,149,239,0.3);
+            box-shadow: 0 0 20px rgba(72,149,239,0.08), inset 0 0 20px rgba(72,149,239,0.03);
+        }
+        .source-card .card-icon {
+            width: 40px; height: 40px; border-radius: 12px;
+            background: rgba(255,255,255,0.04);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px; color: var(--text-muted);
             transition: all 0.3s ease;
         }
-        .source-switch:hover {
-            background: rgba(255, 255, 255, 0.08);
-            border-color: rgba(255, 255, 255, 0.15);
+        .source-card.active .card-icon {
+            background: rgba(72,149,239,0.15);
+            color: var(--accent-blue);
+            box-shadow: 0 0 12px rgba(72,149,239,0.2);
         }
-        .source-switch input {
-            display: none;
+        .source-card .card-info { flex: 1; min-width: 0; }
+        .source-card .card-name {
+            font-size: 13px; font-weight: 500; color: var(--text-primary);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-        .switch-slider {
-            width: 36px;
-            height: 20px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 10px;
-            position: relative;
-            transition: all 0.3s ease;
+        .source-card .card-desc {
+            font-size: 11px; color: var(--text-muted); margin-top: 2px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-        .switch-slider::after {
-            content: '';
-            position: absolute;
-            width: 16px;
-            height: 16px;
-            background: #6b7280;
-            border-radius: 50%;
-            top: 2px;
-            left: 2px;
-            transition: all 0.3s ease;
+        .source-card .toggle-track {
+            width: 44px; height: 26px; border-radius: 13px;
+            background: rgba(255,255,255,0.08);
+            position: relative; transition: all 0.3s ease;
+            flex-shrink: 0;
         }
-        .source-switch input:checked + .switch-slider {
-            background: linear-gradient(135deg, rgba(72, 149, 239, 0.4), rgba(124, 92, 252, 0.4));
+        .source-card .toggle-thumb {
+            width: 20px; height: 20px; border-radius: 50%;
+            background: #555; position: absolute;
+            top: 3px; left: 3px;
+            transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
         }
-        .source-switch input:checked + .switch-slider::after {
-            transform: translateX(16px);
-            background: #4895ef;
-            box-shadow: 0 0 8px rgba(72, 149, 239, 0.5);
+        .source-card.active .toggle-track {
+            background: linear-gradient(135deg, rgba(72,149,239,0.5), rgba(124,92,252,0.5));
         }
-        .switch-label {
-            font-size: 13px;
-            color: #d1d5db;
+        .source-card.active .toggle-thumb {
+            background: #fff;
+            left: 21px;
+            box-shadow: 0 0 10px rgba(72,149,239,0.5);
         }
-        .source-switch input:checked ~ .switch-label {
-            color: #4895ef;
-        }
-        /* 参数配置 */
-        .param-panel {
-            display: flex;
-            gap: 20px;
-            justify-content: center;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
+
+        /* Params row */
+        .params-row {
+            display: flex; gap: 16px; justify-content: center; flex-wrap: wrap;
         }
         .param-item {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 18px;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(255, 255, 255, 0.06);
-            border-radius: 10px;
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px 20px;
+            background: rgba(255,255,255,0.02);
+            border: 1px solid rgba(255,255,255,0.05);
+            border-radius: 12px;
+            transition: border-color 0.3s;
         }
+        .param-item:hover { border-color: rgba(255,255,255,0.1); }
         .param-item label {
-            font-size: 13px;
-            color: #9ca3af;
-            white-space: nowrap;
+            font-size: 13px; color: var(--text-secondary); white-space: nowrap; letter-spacing: 1px;
         }
         .param-item input {
-            width: 70px;
-            padding: 6px 10px;
-            background: rgba(0, 0, 0, 0.3);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 6px;
-            color: #e0e0e0;
-            font-size: 13px;
-            text-align: center;
-            outline: none;
+            width: 64px; padding: 8px 10px;
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-radius: 8px; color: var(--text-primary);
+            font-size: 14px; text-align: center; outline: none;
+            transition: border-color 0.3s;
         }
         .param-item input:focus {
-            border-color: rgba(72, 149, 239, 0.4);
+            border-color: var(--border-active);
+            box-shadow: 0 0 8px rgba(72,149,239,0.1);
         }
-        /* 状态提示 */
-        .status-bar {
-            margin-top: 30px;
-            padding: 16px 24px;
-            border-radius: 12px;
-            font-size: 14px;
-            display: none;
-            text-align: left;
+
+        /* Status */
+        .status-area {
+            margin-top: 28px;
         }
-        .status-bar.collecting {
-            display: block;
-            background: rgba(72, 149, 239, 0.1);
-            border: 1px solid rgba(72, 149, 239, 0.2);
-            color: #4895ef;
+        .status-card {
+            display: none; padding: 18px 24px; border-radius: 14px;
+            font-size: 14px; align-items: center; gap: 10px;
         }
-        .status-bar.success {
-            display: block;
-            background: rgba(0, 200, 180, 0.1);
-            border: 1px solid rgba(0, 200, 180, 0.2);
-            color: #00c8b4;
+        .status-card.show { display: flex; }
+        .status-card.collecting {
+            background: rgba(72,149,239,0.08);
+            border: 1px solid rgba(72,149,239,0.2);
+            color: var(--accent-blue);
         }
-        .status-bar.error {
-            display: block;
-            background: rgba(239, 68, 68, 0.1);
-            border: 1px solid rgba(239, 68, 68, 0.2);
-            color: #ef4444;
+        .status-card.success {
+            background: rgba(0,200,180,0.08);
+            border: 1px solid rgba(0,200,180,0.2);
+            color: var(--accent-teal);
         }
-        .status-bar .spinner {
-            display: inline-block;
-            width: 16px;
-            height: 16px;
-            border: 2px solid rgba(72, 149, 239, 0.3);
-            border-top-color: #4895ef;
-            border-radius: 50%;
+        .status-card.error {
+            background: rgba(239,68,68,0.08);
+            border: 1px solid rgba(239,68,68,0.2);
+            color: var(--accent-red);
+        }
+        .status-spinner {
+            width: 20px; height: 20px; flex-shrink: 0;
+            border: 2px solid rgba(72,149,239,0.2);
+            border-top-color: var(--accent-blue); border-radius: 50%;
             animation: spin 0.8s linear infinite;
-            margin-right: 8px;
-            vertical-align: middle;
         }
-        @keyframes spin {
-            to { transform: rotate(360deg); }
+        .status-card.collecting .status-spinner { display: inline-block; }
+        .status-card:not(.collecting) .status-spinner { display: none; }
+        .status-text { flex: 1; }
+        .status-icon { font-size: 18px; flex-shrink: 0; }
+
+        /* Results preview */
+        .results-preview {
+            display: none; margin-top: 20px;
         }
-        /* 底部链接 */
+        .results-preview.show { display: block; }
+        .results-count {
+            text-align: center; font-size: 42px; font-weight: 700;
+            background: linear-gradient(135deg, var(--accent-teal), var(--accent-blue));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .results-label {
+            text-align: center; font-size: 13px; color: var(--text-muted);
+            letter-spacing: 2px; margin-bottom: 16px;
+        }
+
+        /* Footer */
         .footer-links {
-            margin-top: 50px;
-            display: flex;
-            gap: 30px;
-            justify-content: center;
+            margin-top: 48px; display: flex; gap: 32px; justify-content: center; flex-wrap: wrap;
         }
         .footer-links a {
-            color: #6b7280;
-            text-decoration: none;
-            font-size: 13px;
-            transition: color 0.3s;
+            color: var(--text-muted); text-decoration: none;
+            font-size: 13px; letter-spacing: 1px;
+            transition: all 0.3s; display: flex; align-items: center; gap: 6px;
         }
-        .footer-links a:hover {
-            color: #4895ef;
+        .footer-links a:hover { color: var(--accent-blue); }
+
+        /* Animations */
+        @keyframes spin { to { transform:rotate(360deg); } }
+        @keyframes fadeInUp {
+            from { opacity:0; transform:translateY(16px); }
+            to { opacity:1; transform:translateY(0); }
+        }
+        .animate-in {
+            animation: fadeInUp 0.5s cubic-bezier(0.4,0,0.2,1) both;
+        }
+
+        /* Pulse ring on search focus */
+        .search-wrapper::before {
+            content: ''; position: absolute;
+            inset: -3px; border-radius: 63px;
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple), var(--accent-teal));
+            z-index: -1; opacity: 0; transition: opacity 0.4s ease;
+            filter: blur(10px);
+        }
+        .search-wrapper.focused::before { opacity: 0.25; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.06); border-radius: 3px; }
+
+        @media (max-width: 640px) {
+            .main-container { padding: 30px 16px 30px; }
+            .search-input { padding: 16px 100px 16px 20px; font-size: 15px; }
+            .search-btn { height: 42px; padding: 0 16px; font-size: 14px; letter-spacing: 1px; }
+            .source-grid { grid-template-columns: 1fr; }
+            .logo-title { font-size: 24px; letter-spacing: 3px; }
         }
     </style>
 </head>
 <body>
-<div class="stars"></div>
+<div class="bg-layer gradient"></div>
+<div class="bg-layer grid"></div>
+<canvas id="particlesCanvas"></canvas>
 
-<div class="container">
-    <div class="logo"><i class="fas fa-satellite-dish"></i> 瞭望采集</div>
-    <div class="subtitle">AI 智能数据采集引擎</div>
-    
-    <!-- 搜索输入框 -->
-    <div class="search-wrapper">
-        <input type="text" class="search-box" id="keywordInput" placeholder="输入关键词，开启数据采集之旅..." autofocus>
-        <button class="search-btn" id="collectBtn" onclick="startCollect()">
-            <i class="fas fa-search"></i>
-        </button>
+<div class="main-container">
+    <!-- Header -->
+    <div class="header animate-in">
+        <div class="logo-icon"><i class="fas fa-satellite-dish"></i></div>
+        <div class="logo-title">瞭 望 采 集</div>
+        <div class="logo-subtitle">A I &nbsp; 智 能 数 据 采 集 引 擎</div>
     </div>
-    
-    <!-- 采集源选择面板 -->
-    <div class="source-panel">
-        <div class="panel-title"><i class="fas fa-satellite"></i> 选择采集源</div>
-        <div class="source-list" id="sourceList">
-            <!-- 动态加载 -->
+
+    <!-- Search -->
+    <div class="search-section animate-in" style="animation-delay:0.1s">
+        <div class="search-wrapper" id="searchWrapper">
+            <input type="text" class="search-input" id="keywordInput"
+                   placeholder="输入关键词，探索数据宇宙..." autofocus>
+            <button class="search-btn" id="collectBtn" onclick="startCollect()">
+                <i class="fas fa-paper-plane btn-icon"></i>
+                <span class="btn-text">开始采集</span>
+                <span class="btn-spinner"></span>
+            </button>
         </div>
     </div>
-    
-    <!-- 参数配置 -->
-    <div class="param-panel">
+
+    <!-- Quick tags -->
+    <div class="quick-tags animate-in" style="animation-delay:0.15s" id="quickTags">
+        <span class="quick-tag" data-kw="人工智能">人工智能</span>
+        <span class="quick-tag" data-kw="科技">科技</span>
+        <span class="quick-tag" data-kw="经济">经济</span>
+        <span class="quick-tag" data-kw="医疗">医疗</span>
+    </div>
+
+    <!-- Source Panel -->
+    <div class="panel animate-in" style="animation-delay:0.2s">
+        <div class="panel-header">
+            <span class="dot"></span>
+            <span class="panel-title">选择采集源</span>
+            <span class="source-count" id="sourceCount">0 个可用</span>
+        </div>
+        <div class="source-grid" id="sourceGrid">
+            <div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">
+                正在加载采集源...
+            </div>
+        </div>
+    </div>
+
+    <!-- Parameters -->
+    <div class="params-row animate-in" style="animation-delay:0.25s">
         <div class="param-item">
-            <label>采集页数</label>
+            <label><i class="far fa-file-alt"></i> 采集页数</label>
             <input type="number" id="pageCount" value="1" min="1" max="20">
         </div>
         <div class="param-item">
-            <label>每页数量</label>
+            <label><i class="fas fa-list-ul"></i> 每页数量</label>
             <input type="number" id="itemsPerPage" value="10" min="1" max="50">
         </div>
     </div>
-    
-    <!-- 状态提示 -->
-    <div class="status-bar" id="statusBar"></div>
-    
-    <!-- 底部链接 -->
-    <div class="footer-links">
+
+    <!-- Status & Results -->
+    <div class="status-area animate-in" style="animation-delay:0.3s">
+        <div class="status-card" id="statusCard">
+            <span class="status-spinner"></span>
+            <span class="status-icon" id="statusIcon"></span>
+            <span class="status-text" id="statusText"></span>
+        </div>
+        <div class="results-preview" id="resultsPreview">
+            <div class="results-count" id="resultsCount">0</div>
+            <div class="results-label">条数据已采集入库</div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer-links animate-in" style="animation-delay:0.35s">
         <a href="/observation_sources"><i class="fas fa-cog"></i> 数据源管理</a>
         <a href="/data_warehouse"><i class="fas fa-database"></i> 数据仓库</a>
         <a href="/"><i class="fas fa-home"></i> 返回主页</a>
@@ -368,116 +477,263 @@ function getCookie(name) {
 var allSources = [];
 var selectedSources = [];
 
-// 加载采集源列表
+// --- Particle Background ---
+(function(){
+    var c = document.getElementById('particlesCanvas');
+    var ctx = c.getContext('2d');
+    var particles = [];
+    var w, h;
+
+    function resize() {
+        w = c.width = window.innerWidth;
+        h = c.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    for (var i = 0; i < 70; i++) {
+        particles.push({
+            x: Math.random() * w, y: Math.random() * h,
+            r: Math.random() * 1.5 + 0.5,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: (Math.random() - 0.5) * 0.25,
+            o: Math.random() * 0.6 + 0.2
+        });
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, w, h);
+        for (var i = 0; i < particles.length; i++) {
+            var p = particles[i];
+            p.x += p.vx; p.y += p.vy;
+            if (p.x < 0) p.x = w;
+            if (p.x > w) p.x = 0;
+            if (p.y < 0) p.y = h;
+            if (p.y > h) p.y = 0;
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(255,255,255,' + p.o + ')';
+            ctx.fill();
+
+            // Connect nearby particles
+            for (var j = i + 1; j < particles.length; j++) {
+                var p2 = particles[j];
+                var dx = p.x - p2.x, dy = p.y - p2.y;
+                var dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist < 120) {
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y); ctx.lineTo(p2.x, p2.y);
+                    ctx.strokeStyle = 'rgba(255,255,255,' + (0.04 * (1 - dist/120)) + ')';
+                    ctx.stroke();
+                }
+            }
+        }
+        requestAnimationFrame(draw);
+    }
+    draw();
+})();
+
+// --- Focus effect ---
+document.getElementById('keywordInput').addEventListener('focus', function(){
+    document.getElementById('searchWrapper').classList.add('focused');
+});
+document.getElementById('keywordInput').addEventListener('blur', function(){
+    document.getElementById('searchWrapper').classList.remove('focused');
+});
+
+// --- Quick tags ---
+document.getElementById('quickTags').addEventListener('click', function(e){
+    if (e.target.classList.contains('quick-tag')) {
+        document.getElementById('keywordInput').value = e.target.dataset.kw;
+        document.getElementById('keywordInput').focus();
+    }
+});
+
+// --- Load sources ---
 function loadSources() {
     var xhr = new XMLHttpRequest();
     xhr.open('GET', '/api/observation_sources?page=1&limit=50');
     xhr.setRequestHeader('X-XSRFToken', getCookie('_xsrf'));
     xhr.onload = function() {
-        var res = JSON.parse(xhr.responseText);
-        if(res.code === 0) {
-            allSources = res.data;
-            renderSources();
-        }
+        try {
+            var res = JSON.parse(xhr.responseText);
+            if (res.code === 0) {
+                allSources = res.data || [];
+                renderSources();
+            }
+        } catch(e) {}
+    };
+    xhr.onerror = function() {
+        document.getElementById('sourceGrid').innerHTML =
+            '<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">加载失败，请刷新重试</div>';
     };
     xhr.send();
 }
 
-// 渲染采集源开关
 function renderSources() {
+    var grid = document.getElementById('sourceGrid');
+    var enabled = allSources.filter(function(s) { return s.is_enabled === 1; });
+    document.getElementById('sourceCount').textContent = enabled.length + ' 个可用';
+
+    if (allSources.length === 0) {
+        grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:20px;color:var(--text-muted);font-size:13px;">暂无采集源，请先 <a href="/observation_sources" style="color:#4895ef;">添加采集源</a></div>';
+        return;
+    }
+
     var html = '';
-    for(var i = 0; i < allSources.length; i++) {
+    for (var i = 0; i < allSources.length; i++) {
         var s = allSources[i];
-        var checked = selectedSources.indexOf(s.id) >= 0 ? 'checked' : '';
-        html += '<label class="source-switch">'
-            + '<input type="checkbox" value="' + s.id + '" ' + checked + ' onchange="toggleSource(' + s.id + ', this.checked)">'
-            + '<span class="switch-slider"></span>'
-            + '<span class="switch-label">' + s.name + '</span>'
-            + '</label>';
+        var disabled = s.is_enabled !== 1;
+        var isActive = selectedSources.indexOf(s.id) >= 0;
+        html += '<div class="source-card' + (isActive ? ' active' : '') + (disabled ? ' disabled' : '') + '"'
+            + ' data-id="' + s.id + '"'
+            + ' onclick="toggleCard(this, ' + s.id + ')"'
+            + ' title="' + (disabled ? '该采集源已禁用' : (s.entry_url_desc || s.entry_url)) + '">'
+            + '<div class="card-icon"><i class="fas fa-' + (disabled ? 'ban' : 'newspaper') + '"></i></div>'
+            + '<div class="card-info">'
+            + '<div class="card-name">' + escapeHtml(s.name) + '</div>'
+            + '<div class="card-desc">' + (disabled ? '已禁用' : (s.entry_url_desc || '点击选择')) + '</div>'
+            + '</div>'
+            + '<div class="toggle-track"><div class="toggle-thumb"></div></div>'
+            + '</div>';
     }
-    if(allSources.length === 0) {
-        html = '<span style="color:#6b7280;font-size:13px;">暂无可用采集源，请先在管理页面添加</span>';
-    }
-    document.getElementById('sourceList').innerHTML = html;
+    grid.innerHTML = html;
 }
 
-function toggleSource(id, checked) {
-    if(checked) {
-        if(selectedSources.indexOf(id) === -1) selectedSources.push(id);
+function toggleCard(el, id) {
+    if (el.classList.contains('disabled')) return;
+    var idx = selectedSources.indexOf(id);
+    if (idx >= 0) {
+        selectedSources.splice(idx, 1);
+        el.classList.remove('active');
     } else {
-        var idx = selectedSources.indexOf(id);
-        if(idx >= 0) selectedSources.splice(idx, 1);
+        selectedSources.push(id);
+        el.classList.add('active');
     }
+    updateSourceCount();
 }
 
-// 开始采集
+function updateSourceCount() {
+    var count = selectedSources.length;
+    document.getElementById('sourceCount').textContent =
+        (allSources.filter(function(s){return s.is_enabled===1;}).length) + ' 个可用' +
+        (count > 0 ? ' · 已选 ' + count + ' 个' : '');
+}
+
+function escapeHtml(str) {
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+// --- Collect ---
 function startCollect() {
     var keyword = document.getElementById('keywordInput').value.trim();
-    if(!keyword) {
-        showStatus('请输入搜索关键词', 'error');
+    if (!keyword) {
+        showStatus('error', '请输入搜索关键词');
         return;
     }
-    if(selectedSources.length === 0) {
-        showStatus('请至少选择一个采集源', 'error');
+    if (selectedSources.length === 0) {
+        showStatus('error', '请至少选择一个采集源');
         return;
     }
-    
+
     var pageCount = parseInt(document.getElementById('pageCount').value) || 1;
     var itemsPerPage = parseInt(document.getElementById('itemsPerPage').value) || 10;
-    
+
     var btn = document.getElementById('collectBtn');
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-    
-    showStatus('<span class="spinner"></span> 正在采集数据，请稍候...', 'collecting');
-    
+    btn.classList.add('loading');
+
+    hideResults();
+    showStatus('collecting', '正在采集数据，请稍候...');
+
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/collect');
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     xhr.setRequestHeader('X-XSRFToken', getCookie('_xsrf'));
-    xhr.timeout = 120000;
-    
+    xhr.timeout = 180000;
+
     var body = 'keyword=' + encodeURIComponent(keyword)
         + '&source_ids=' + selectedSources.join(',')
         + '&page_count=' + pageCount
         + '&items_per_page=' + itemsPerPage;
-    
+
     xhr.onload = function() {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-search"></i>';
-        var res = JSON.parse(xhr.responseText);
-        if(res.code === 0) {
-            showStatus('<i class="fas fa-check-circle"></i> ' + res.msg, 'success');
-        } else {
-            showStatus('<i class="fas fa-exclamation-circle"></i> ' + res.msg, 'error');
+        btn.classList.remove('loading');
+        try {
+            var res = JSON.parse(xhr.responseText);
+            if (res.code === 0) {
+                showStatus('success', res.msg);
+                showResults(res.count);
+            } else {
+                showStatus('error', res.msg);
+            }
+        } catch(e) {
+            showStatus('error', '响应解析失败');
         }
     };
     xhr.onerror = function() {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-search"></i>';
-        showStatus('<i class="fas fa-exclamation-circle"></i> 采集请求失败，请检查网络', 'error');
+        btn.classList.remove('loading');
+        showStatus('error', '网络请求失败，请检查网络连接');
     };
     xhr.ontimeout = function() {
         btn.disabled = false;
-        btn.innerHTML = '<i class="fas fa-search"></i>';
-        showStatus('<i class="fas fa-exclamation-circle"></i> 采集超时，请减少页数或稍后重试', 'error');
+        btn.classList.remove('loading');
+        showStatus('error', '采集超时，请减少页数后重试');
     };
     xhr.send(body);
 }
 
-function showStatus(msg, type) {
-    var bar = document.getElementById('statusBar');
-    bar.className = 'status-bar ' + type;
-    bar.innerHTML = msg;
+function showStatus(type, msg) {
+    var card = document.getElementById('statusCard');
+    var icon = document.getElementById('statusIcon');
+    var text = document.getElementById('statusText');
+
+    card.className = 'status-card show ' + type;
+
+    if (type === 'collecting') {
+        icon.innerHTML = '';
+    } else if (type === 'success') {
+        icon.innerHTML = '<i class="fas fa-check-circle"></i>';
+    } else if (type === 'error') {
+        icon.innerHTML = '<i class="fas fa-exclamation-circle"></i>';
+    }
+    text.textContent = msg;
 }
 
-// 回车触发采集
-document.getElementById('keywordInput').addEventListener('keypress', function(e) {
-    if(e.which === 13) startCollect();
+function showResults(count) {
+    var preview = document.getElementById('resultsPreview');
+    var countEl = document.getElementById('resultsCount');
+
+    preview.classList.add('show');
+    // Animate count
+    var current = 0;
+    var target = count;
+    var step = Math.max(1, Math.floor(target / 30));
+    var timer = setInterval(function() {
+        current += step;
+        if (current >= target) { current = target; clearInterval(timer); }
+        countEl.textContent = current;
+    }, 30);
+}
+
+function hideResults() {
+    document.getElementById('resultsPreview').classList.remove('show');
+    document.getElementById('resultsCount').textContent = '0';
+}
+
+// --- Keyboard ---
+document.getElementById('keywordInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') startCollect();
 });
 
-// 页面加载时加载采集源
+// --- Init ---
 loadSources();
+updateSourceCount();
 </script>
 </body>
 </html>

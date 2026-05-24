@@ -160,19 +160,29 @@ def init_db():
             """
         )
         
-        # 初始化一个默认采集源（百度新闻）
+        # 初始化/更新默认采集源（百度新闻）
         source_count = conn.execute("SELECT count(*) as cnt FROM observation_sources").fetchone()["cnt"]
         if source_count == 0:
             import json
             default_headers = {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-                "Accept-Language": "zh-CN,zh;q=0.9",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7",
                 "Accept-Encoding": "gzip, deflate, br, zstd",
-                "Connection": "keep-alive",
+                "Accept-Language": "zh-CN,zh;q=0.9",
                 "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "Cookie": "PSTM=1758550489; BIDUPSID=4FDA2BA717791E7281595A7C798CB1B6; BAIDUID=5B55E33914AD9DB6F0C802A36905C372:FG=1; MCITY=-%3A; BDUSS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; BDUSS_BFESS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; H_PS_PSSID=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; BD_UPN=12314753; H_WISE_SIDS=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; BDORZ=B490B5EBF6F3CD402E515D22BCDA1598; BAIDUID_BFESS=5B55E33914AD9DB6F0C802A36905C372:FG=1; BA_HECTOR=0k042g042k8l8lahak84aha1a42ga11l12s9c29; ZFY=wW4HIieJra47DK8deFHGZkXIWevdLXMB9KfYI21FlwE:C; delPer=0; BD_CK_SAM=1; PSINO=6; BDRCVFR[feWj1Vr5u3D]=mk3SLVN4HKm; minjie_card=1; sugstore=1; SMARTINPUT=%5Bobject%20Object%5D; H_PS_645EC=55e2GZYZzB1Zn4i8MvD18cydJ74ii553FZhaYpZpGPKb6G7OiC724zcv%2FbY; baikeVisitId=152c6079-92f7-439c-a5f7-33e707ec1b5e; BDRCVFR[C0p6oIjvx-c]=mk3SLVN4HKm; arialoadData=false; BDSVRTM=785",
+                "Host": "www.baidu.com",
                 "Pragma": "no-cache",
-                "Referer": "https://www.baidu.com/"
+                "Referer": "https://www.baidu.com/",
+                "Sec-Fetch-Dest": "document",
+                "Sec-Fetch-Mode": "navigate",
+                "Sec-Fetch-Site": "same-origin",
+                "Sec-Fetch-User": "?1",
+                "Upgrade-Insecure-Requests": "1",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36",
+                "sec-ch-ua": '"Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"',
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": '"Windows"',
             }
             conn.execute("""
                 INSERT INTO observation_sources (name, entry_url, entry_url_desc, headers_json, content_selector, title_selector, summary_selector, link_selector, date_selector, author_selector, source_selector)
@@ -182,11 +192,23 @@ def init_db():
                 'https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&rsv_dl=ns_pc&word={keyword}&pn={pn}',
                 '百度新闻搜索结果页，{keyword}=搜索关键词占位符，{pn}=分页步进(0=第一页,10=第二页,20=第三页...)',
                 json.dumps(default_headers, ensure_ascii=False),
-                '.result, .result-op, .c-container',
-                '.c-title a, h3 a, .news-title a',
-                '.c-summary, .c-abstract, .content_abstract',
-                '.c-title a, h3 a',
-                'span.c-color-gray2, .c-author span, span[class*="time"]',
+                'div[tpl="news-normal"]',
+                'h3 a, [class*="news-title"] a, a[href]',
+                'span.c-color-text, .c-span-last span.c-color-text',
+                'h3 a, [class*="news-title"] a',
+                'span.c-color-gray2, span.c-color-gray2.c-font-normal',
                 '.c-author, span[class*="author"]',
-                '.c-source, span[class*="source"]',
+                '[class*="news-source"] span, [class*="source"] span.c-color-gray',
             ))
+        else:
+            # 更新已有百度新闻源的CSS选择器到最新版本
+            conn.execute("""
+                UPDATE observation_sources SET
+                    content_selector = 'div[tpl=\"news-normal\"]',
+                    title_selector = 'h3 a, [class*=\"news-title\"] a, a[href]',
+                    summary_selector = 'span.c-color-text, .c-span-last span.c-color-text',
+                    link_selector = 'h3 a, [class*=\"news-title\"] a',
+                    date_selector = 'span.c-color-gray2, span.c-color-gray2.c-font-normal',
+                    source_selector = '[class*=\"news-source\"] span, [class*=\"source\"] span.c-color-gray'
+                WHERE name = '百度新闻' AND content_selector LIKE '%.result%'
+            """)

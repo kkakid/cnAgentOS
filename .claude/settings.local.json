@@ -3,7 +3,17 @@
     "allow": [
       "Bash(python -c \"from app.models.db import get_connection; conn = next\\(get_connection\\(\\)\\); rows = conn.execute\\(\\\\\"SELECT * FROM functions ORDER BY sort_order, id\\\\\"\\).fetchall\\(\\); conn.close\\(\\); [print\\(f'ID={r[\\\\\"id\\\\\"]}, parent={r[\\\\\"parent_id\\\\\"]}, name={r[\\\\\"name\\\\\"]}, url={r[\\\\\"url\\\\\"]}'\\) for r in rows]\")",
       "Bash(python -c \"from app.models.db import get_connection; conn = get_connection\\(\\); rows = conn.execute\\('SELECT * FROM functions ORDER BY sort_order, id'\\).fetchall\\(\\); [print\\(f'ID={r[\\\\\"id\\\\\"]}, parent={r[\\\\\"parent_id\\\\\"]}, name={r[\\\\\"name\\\\\"]}, url={r[\\\\\"url\\\\\"]}'\\) for r in rows]; conn.close\\(\\)\")",
-      "Bash(python -c ' *)"
+      "Bash(python -c ' *)",
+      "Bash(python init_data.py)",
+      "Bash(pip install *)",
+      "Bash(python app.py)",
+      "Bash(venv/Scripts/python.exe app.py)",
+      "Bash(venv/Scripts/pip.exe install *)",
+      "Bash(netstat -ano)",
+      "Bash(findstr 10086)",
+      "Bash(taskkill *)",
+      "Bash(cmd *)",
+      "Bash(findstr \"10086.*LISTENING\")"
     ]
   }
 }

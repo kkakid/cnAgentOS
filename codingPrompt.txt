@@ -64,23 +64,26 @@ print(response.choices[0].message.content)
 
 2、采集requestheader:
 ```
-GET /ztbox?action=zpblog&appname=pcsearch&v=2.0&data=%7B%22cateid%22%3A%2299%22%2C%22actiondata%22%3A%7B%22id%22%3A19134%2C%22type%22%3A%220%22%2C%22timestamp%22%3A1779527977255%2C%22content%22%3A%7B%22page%22%3A%22home%22%2C%22source%22%3A%22%22%2C%22from%22%3A%22search%22%2C%22type%22%3A%22show%22%2C%22value%22%3A%22subcard%22%2C%22ext%22%3A%7B%22qid%22%3A%22d59cc36700017544%22%2C%22rsv_dl%22%3A%22tb_pre%22%2C%22query%22%3A%22%E5%9B%9B%E5%B7%9D%E5%86%9C%E4%B8%9A%E5%A4%A7%E5%AD%A6%22%2C%22card_type%22%3A%22ala%22%2C%22valueInfo%22%3A%5B%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527884379%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22image_video%22%2C%22type%22%3A4%7D%7D%2C%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527884379%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22image_video%22%2C%22type%22%3A7%7D%7D%2C%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527977217%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22baike%22%7D%7D%2C%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527977235%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22address%22%7D%7D%2C%7B%22pn%22%3A0%2C%22srcid%22%3A%2239537%22%2C%22page_num%22%3A%221%22%2C%22height%22%3A%22528%22%2C%22abs_pos%22%3A%221%22%2C%22relative_pos%22%3A%221%22%2C%22area%22%3A%22LEFT%22%2C%22show_ts%22%3A%221779527977255%22%2C%22tpl%22%3A%22jy_kg_header_san%22%2C%22sort%22%3A%22show%22%2C%22sub_valueinfo%22%3A%7B%22area%22%3A%22recruit%22%7D%7D%5D%7D%7D%7D%7D HTTP/1.1
-Accept: image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8
+GET /s?ie=utf-8&bsst=1&rsv_dl=news_t_sk&tn=news&cl=2&medium=0&rtt=1&wd=%E5%B7%9D%E5%86%9C HTTP/1.1
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
 Accept-Encoding: gzip, deflate, br, zstd
 Accept-Language: zh-CN,zh;q=0.9
 Cache-Control: no-cache
 Connection: keep-alive
-Cookie: PSTM=1758550489; BIDUPSID=4FDA2BA717791E7281595A7C798CB1B6; BAIDUID=5B55E33914AD9DB6F0C802A36905C372:FG=1; MCITY=-%3A; BDUSS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; BDUSS_BFESS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; H_PS_PSSID=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; H_WISE_SIDS=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; BDORZ=B490B5EBF6F3CD402E515D22BCDA1598; PSINO=7; BAIDUID_BFESS=5B55E33914AD9DB6F0C802A36905C372:FG=1; delPer=0
-Host: mbd.baidu.com
+Cookie: PSTM=1758550489; BIDUPSID=4FDA2BA717791E7281595A7C798CB1B6; BAIDUID=5B55E33914AD9DB6F0C802A36905C372:FG=1; MCITY=-%3A; BDUSS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; BDUSS_BFESS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; H_PS_PSSID=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; BD_UPN=12314753; H_WISE_SIDS=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; BDORZ=B490B5EBF6F3CD402E515D22BCDA1598; BAIDUID_BFESS=5B55E33914AD9DB6F0C802A36905C372:FG=1; BA_HECTOR=0k042g042k8l8lahak84aha1a42ga11l12s9c29; ZFY=wW4HIieJra47DK8deFHGZkXIWevdLXMB9KfYI21FlwE:C; delPer=0; BD_CK_SAM=1; PSINO=6; BDRCVFR[feWj1Vr5u3D]=mk3SLVN4HKm; minjie_card=1; sugstore=1; SMARTINPUT=%5Bobject%20Object%5D; H_PS_645EC=55e2GZYZzB1Zn4i8MvD18cydJ74ii553FZhaYpZpGPKb6G7OiC724zcv%2FbY; baikeVisitId=152c6079-92f7-439c-a5f7-33e707ec1b5e; BDRCVFR[C0p6oIjvx-c]=mk3SLVN4HKm; arialoadData=false; BDSVRTM=785
+Host: www.baidu.com
 Pragma: no-cache
-Referer: https://www.baidu.com/
-Sec-Fetch-Dest: image
-Sec-Fetch-Mode: no-cors
-Sec-Fetch-Site: same-site
+Referer: https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&rsv_dl=ns_pc&word=%E5%B7%9D%E5%86%9C&pn=20
+Sec-Fetch-Dest: document
+Sec-Fetch-Mode: navigate
+Sec-Fetch-Site: same-origin
+Sec-Fetch-User: ?1
+Upgrade-Insecure-Requests: 1
 User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36
 sec-ch-ua: "Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"
 sec-ch-ua-mobile: ?0
 sec-ch-ua-platform: "Windows"
+
 ```
 根据以上采集源，你需要开发一套可动态接收参数的功能模块，以提供后续批量采集功能时调用。
 -- 瞭望采集：开发一个类似搜索引擎的界面，输入框下方提供采集源的动态选择功能（开关样式），该界面要求独立设计风格，不与layui风格同步，炫酷，好看，用户交互体验简单，另外在采集源的选择面板下，提供参数配置：一次有效采集数量和页数（与URL中的参数同步）
@@ -88,3 +91,73 @@ sec-ch-ua-platform: "Windows"
 - 数据仓库：以列表显示通过瞭望采集到的数据，一页20条分页，功能：
 -- 删除、批量删除
 -- AI深度采集（后续单独任务完成）
+
+任务五-1：
+完善数据仓库模块中的功能：
+1、AI深度采集：通过技术手段对采集到的数据源进行深度解析，并获得详细的内容，并将详细内容保存到数据详细表中，同时与源数据进行关联。
+2、AI深度采集支持单条或多条数据采集，AI深度采集过程中需要有过程提示，要有采集日志提示，对结果有简单的统计分析。
+3、AI深度采集技术栈为：通过模型引擎中的默认大模型服务 + crawl4ai 来共同完成。
+4、AI深度采集完成后，需要在数据仓库列表中标注深度采集状态
+
+开发限制：
+- 遵循前置任务开发成果及要求完成功能模块的实现，保证开发的一致性。
+
+任务六:
+继续后端-管理侧功能模块的开发:
+
+开发限制:
+- 遵循前置任务开发成果及要求完成功能模块的实现，保证开发的一致性。
+任务六 - 1：
+将以下数据新增到数据库接口管理对应的表中：
+接口地址: https://api.52vmy.cn/api/music/wy/rand
+返回格式: JSON
+请求方式: GET
+请求示例: https://api.52vmy.cn/api/music/wy/rand
+默认QPS: 每2秒最多4次 携带Token可无限制
+
+接口地址: https://api.52vmy.cn/api/query/tian
+返回格式: JSON
+请求方式: GET
+请求示例: https://api.52vmy.cn/api/query/tian?city=北京市
+默认QPS: 每2秒最多4次 携带Token可无限制
+接口备注: 点击前往三日天气API
+
+接口响应数据示例:
+{
+  "code": 200,
+  "msg": "成功",
+  "data": {
+    "song": "悬溺",
+    "singer": "葛东琪",
+    "cover": "http://p1.music.126.net/CDhYcShQKH2VAMENuCxWWQ==/109951164166513349.jpg",
+    "Music": "http://music.163.com/song/media/outer/url?id=1397345903",
+    "id": 1397345903
+  }
+}
+
+开发限制:
+- 遵循前置任务开发成果及要求完成功能模块的实现, 保证开发的一致性。
+
+任务六-2：
+发现问题，检查代码，修复问题：
+1、刷新系统，已经手动设置接口管理到接口服务（顶级菜单）的功能会自行跑到系统管理菜单下，猜测有固定代码写死的行为。
+
+
+任务七:
+继续后端-管理侧功能模块的开发:
+数字员工: 该模块是基于大模型服务+接口管理中的API服务完成一个综合业务管理功能, 主要目的是实现用户侧可以通过@xxx 调用后台数字员工中的相关服务, 如:
+
+@川小农: 请数字员工主要是通过模型引擎中的默认模型+提示词(prompt) 实现智能对话, 模型根据提示词及用户的问题, 响应(sse) 结果. "川小农" 是该数字员工的别名, 该名称需要动态管理和可配置, 后台配置后, 前台同步用新的别名才能与该数字员工进行对话。
+@天气: 该数字员工主要是通过接口管理中的API服务, 提供天气响应数据。
+@音乐: 该数字员工主要是通过接口管理中的API服务, 提供天气响应数据。
+
+在类别中, 需要标明数字员工的的分类(AI/普通), 需要有说明, 需要兼容两类员工的参数及配置。
+开发限制:
+- 遵循前置任务开发成果及要求完成功能模块的实现，保证开发的一致性。
+- 功能实现后，需要将对应的数字员工川小农、天气、音乐——新增到数据库表中
+
+任务七:
+继续后端-管理侧功能模块的开发:
+
+开发限制:
+- 遵循前置任务开发成果及要求完成功能模块的实现, 保证开发的一致性。

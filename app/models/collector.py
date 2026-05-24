@@ -1,6 +1,8 @@
+import asyncio
 import json
 import logging
 import os
+import re
 from urllib.parse import quote
 import httpx
 from bs4 import BeautifulSoup
@@ -23,16 +25,37 @@ class WebCollector:
 
         if not headers:
             headers = {
+                "Accept": (
+                    "text/html,application/xhtml+xml,application/xml;q=0.9,"
+                    "image/avif,image/webp,image/apng,*/*;q=0.8,"
+                    "application/signed-exchange;v=b3;q=0.7"
+                ),
+                "Accept-Encoding": "gzip, deflate, br, zstd",
+                "Accept-Language": "zh-CN,zh;q=0.9",
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "Pragma": "no-cache",
+                "Sec-Fetch-Dest": "document",
+                "Sec-Fetch-Mode": "navigate",
+                "Sec-Fetch-Site": "same-origin",
+                "Sec-Fetch-User": "?1",
+                "Upgrade-Insecure-Requests": "1",
                 "User-Agent": (
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
                     "AppleWebKit/537.36 (KHTML, like Gecko) "
                     "Chrome/148.0.0.0 Safari/537.36"
                 ),
-                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                "Accept-Language": "zh-CN,zh;q=0.9",
+                "sec-ch-ua": (
+                    '"Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"'
+                ),
+                "sec-ch-ua-mobile": "?0",
+                "sec-ch-ua-platform": '"Windows"',
             }
 
         encoded_keyword = quote(keyword)
+        base_url = entry_url.replace("{keyword}", encoded_keyword).replace("{pn}", "0")
+        headers.setdefault("Referer", base_url)
+        headers.setdefault("Host", "www.baidu.com")
 
         for page in range(page_count):
             pn = page * 10
@@ -78,6 +101,9 @@ class WebCollector:
                         keyword, page + 1, len(items),
                     )
 
+                    if page < page_count - 1:
+                        await asyncio.sleep(1.5)
+
             except httpx.TimeoutException:
                 logger.warning("采集超时 [%s] 第%s页", keyword, page + 1)
                 continue
@@ -112,14 +138,17 @@ class WebCollector:
                 return items
 
         all_selectors = [
-            '.news-item', '.news-item_', '.news-list-item',
+            'div[tpl="news-normal"]',
+            '.result-op.c-container[tpl]',
+            'div[tpl]',
+            '.c-container',
+            '.result-op',
+            '.result',
+            '.news-item', '.news-list-item',
             'div[class*="news"][class*="item"]',
-            '.c-container', '.result', '.result-op',
-            'div.result', 'div[class*="result"]',
-            '.search-result-item', '.searchresult',
             'article', '.article-item',
             '.card-wrap', '.card-container',
-            'div[muatts]',
+            '.search-result-item', '.searchresult',
             'h3 a', 'h3',
         ]
         for sel in all_selectors:
@@ -185,7 +214,14 @@ class WebCollector:
 
         title_selectors = [s.strip() for s in source_config.get("title_selector", "").split(",") if s.strip()]
         if not title_selectors:
-            title_selectors = ["h3 a", ".c-title a", "a[href]"]
+            title_selectors = [
+                "h3 a",
+                "h3 a[href]",
+                ".news-title-font_1xS-F",
+                "[class*=\"news-title\"] a",
+                ".c-title a",
+                "a[href]",
+            ]
 
         for sel in title_selectors:
             try:
@@ -228,8 +264,13 @@ class WebCollector:
         summary_selectors = [s.strip() for s in source_config.get("summary_selector", "").split(",") if s.strip()]
         if not summary_selectors:
             summary_selectors = [
-                '.c-summary', '.c-abstract', '[class*="summary"]', '[class*="abstract"]',
-                '[class*="content"]', 'p',
+                "span.c-color-text",
+                "span.c-font-normal.c-color-text",
+                ".c-span-last span.c-color-text",
+                '[class*="summary"]',
+                '[class*="abstract"]',
+                '.c-summary', '.c-abstract',
+                'p',
             ]
         for sel in summary_selectors:
             try:
@@ -242,11 +283,24 @@ class WebCollector:
             except Exception:
                 continue
 
+        if not data["summary"]:
+            c_span = item.select_one(".c-span-last")
+            if c_span:
+                spans = c_span.find_all("span")
+                for sp in spans:
+                    text = sp.get_text(strip=True)
+                    if len(text) > 20 and text != data["title"]:
+                        data["summary"] = text[:500]
+                        break
+
         date_selectors = [s.strip() for s in source_config.get("date_selector", "").split(",") if s.strip()]
         if not date_selectors:
             date_selectors = [
-                'span[class*="time"]', 'span[class*="date"]',
-                '.c-span-last', 'span.c-color-gray2',
+                "span.c-color-gray2",
+                "span.c-color-gray2.c-font-normal",
+                'span[class*="time"]',
+                'span[class*="date"]',
+                '.c-span-last span.c-color-gray2',
             ]
         for sel in date_selectors:
             try:
@@ -259,7 +313,15 @@ class WebCollector:
 
         source_selectors = [s.strip() for s in source_config.get("source_selector", "").split(",") if s.strip()]
         if not source_selectors:
-            source_selectors = ['.c-source', 'span[class*="source"]', 'span[class*="author"]']
+            source_selectors = [
+                '[class*="news-source"] span',
+                '[class*="news-source"] a span',
+                '.news-source_Xj4Dv .c-color-gray',
+                '[class*="source"] span.c-color-gray',
+                '.c-source',
+                'span[class*="source"]',
+                'span[class*="author"]',
+            ]
         for sel in source_selectors:
             try:
                 el = item.select_one(sel)
@@ -268,6 +330,22 @@ class WebCollector:
                     break
             except Exception:
                 continue
+
+        if not data["source"]:
+            src_div = item.select_one('[class*="news-source"], [class*="source"]')
+            if src_div:
+                data["source"] = src_div.get_text(strip=True)[:100]
+
+        author_selectors = [s.strip() for s in source_config.get("author_selector", "").split(",") if s.strip()]
+        if author_selectors:
+            for sel in author_selectors:
+                try:
+                    el = item.select_one(sel)
+                    if el:
+                        data["author"] = el.get_text(strip=True)
+                        break
+                except Exception:
+                    continue
 
         data["content"] = item.get_text(strip=True)[:2000]
         return data

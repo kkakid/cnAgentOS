@@ -8,6 +8,9 @@
     <style>
         body { padding: 20px; background-color: #f2f2f2; }
         .layui-card { margin-bottom: 15px; }
+        .toolbar-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .ai-btn { background: linear-gradient(135deg, #7c5cfc, #4895ef) !important; border: none !important; color: #fff !important; }
+        .ai-btn:hover { opacity: 0.9; }
     </style>
 </head>
 <body>
@@ -15,29 +18,28 @@
 <div class="layui-card">
     <div class="layui-card-header">
         <i class="fas fa-database"></i> 数据仓库
+        <span style="color:#999;font-size:12px;margin-left:8px;">瞭望采集数据管理</span>
     </div>
     <div class="layui-card-body">
-        <div style="margin-bottom:15px;">
+        <div class="toolbar-wrap" style="margin-bottom:15px;">
             <select id="sourceFilter" lay-filter="sourceFilter">
                 <option value="0">全部来源</option>
                 {% for s in sources %}
                 <option value="{{ s['id'] }}">{{ s['name'] }}</option>
                 {% end %}
             </select>
+            <button class="layui-btn layui-btn-sm layui-btn-danger" lay-event="batchDelete" id="batchDeleteBtn">
+                <i class="fas fa-trash-alt"></i> 批量删除
+            </button>
+            <button class="layui-btn layui-btn-sm ai-btn" id="aiDeepCollectBtn" title="AI深度采集功能即将上线">
+                <i class="fas fa-brain"></i> AI深度采集
+            </button>
         </div>
-        
+
         <table class="layui-hide" id="dataTable" lay-filter="dataTableFilter"></table>
-        
-        <script type="text/html" id="toolbarDemo">
-            <div class="layui-btn-container">
-                <button class="layui-btn layui-btn-sm layui-btn-danger" lay-event="batchDelete">
-                    <i class="fas fa-trash-alt"></i> 批量删除
-                </button>
-            </div>
-        </script>
 
         <script type="text/html" id="rowBarDemo">
-            <a class="layui-btn layui-btn-xs" lay-event="view"><i class="fas fa-eye"></i> 查看</a>
+            <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="view"><i class="fas fa-eye"></i> 查看</a>
             <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
         </script>
     </div>
@@ -55,7 +57,7 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
     var form = layui.form;
     var layer = layui.layer;
     var $ = layui.jquery;
-    
+
     $.ajaxSetup({
         beforeSend: function(jqXHR, settings) {
             var type = settings.type.toUpperCase();
@@ -67,84 +69,109 @@ layui.use(['table', 'form', 'layer', 'jquery'], function(){
 
     var currentSourceId = 0;
 
-    function renderTable(sourceId) {
-        var url = '/api/data_warehouse?page=1&limit=20' + (sourceId > 0 ? '&source_id=' + sourceId : '');
-        table.render({
-            elem: '#dataTable'
-            ,url: url
-            ,toolbar: '#toolbarDemo'
-            ,page: { limit: 20, limits: [20, 40, 60] }
-            ,cols: [[
-                {type: 'checkbox', fixed: 'left'}
-                ,{field: 'id', title: 'ID', width: 60, sort: true, fixed: 'left'}
-                ,{field: 'title', title: '标题', width: 300}
-                ,{field: 'summary', title: '摘要'}
-                ,{field: 'source_name', title: '来源', width: 100}
-                ,{field: 'author', title: '作者', width: 100}
-                ,{field: 'publish_date', title: '日期', width: 120}
-                ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 120}
-            ]]
-        });
-    }
-    renderTable(0);
+    var tableIns = table.render({
+        elem: '#dataTable'
+        ,url: '/api/data_warehouse?page=1&limit=20'
+        ,page: { limit: 20, limits: [20, 40, 60, 100] }
+        ,cols: [[
+            {type: 'checkbox', fixed: 'left'}
+            ,{field: 'id', title: 'ID', width: 70, sort: true}
+            ,{field: 'title', title: '标题', width: 280}
+            ,{field: 'summary', title: '摘要'}
+            ,{field: 'source_name', title: '采集源', width: 110}
+            ,{field: 'author', title: '作者', width: 90}
+            ,{field: 'publish_date', title: '发布日期', width: 130}
+            ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 140}
+        ]]
+    });
 
     form.on('select(sourceFilter)', function(data){
         currentSourceId = parseInt(data.value);
-        renderTable(currentSourceId);
+        tableIns.reload({
+            url: '/api/data_warehouse?page=1&limit=20&source_id=' + currentSourceId
+        });
     });
 
-    table.on('toolbar(dataTableFilter)', function(obj){
-        if(obj.event === 'batchDelete'){
-            var checkStatus = table.checkStatus(obj.config.id);
-            if(checkStatus.data.length === 0){
-                layer.msg('请至少选择一行数据');
-                return;
-            }
-            layer.confirm('确定要删除选中的 ' + checkStatus.data.length + ' 条数据吗？', function(index){
-                var ids = checkStatus.data.map(function(item){ return item.id; }).join(',');
-                $.ajax({
-                    url: '/api/data_warehouse', type: 'DELETE', data: {ids: ids},
-                    success: function(res){
-                        if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('dataTable'); }
-                        else { layer.msg(res.msg, {icon:2}); }
-                        layer.close(index);
-                    }
-                });
-            });
+    // Toolbar buttons
+    $('#batchDeleteBtn').click(function(){
+        var checkStatus = table.checkStatus('dataTable');
+        if (checkStatus.data.length === 0) {
+            layer.msg('请至少勾选一行数据', {icon: 2});
+            return;
         }
+        layer.confirm('确定要删除选中的 <b>' + checkStatus.data.length + '</b> 条数据吗？此操作不可恢复。', {
+            title: '批量删除确认',
+            btn: ['确定删除', '取消']
+        }, function(index){
+            var ids = checkStatus.data.map(function(item){ return item.id; }).join(',');
+            $.ajax({
+                url: '/api/data_warehouse', type: 'DELETE', data: {ids: ids},
+                success: function(res){
+                    if (res.code === 0) {
+                        layer.msg(res.msg, {icon: 1});
+                        tableIns.reload({
+                            url: '/api/data_warehouse?page=1&limit=20&source_id=' + currentSourceId
+                        });
+                    } else {
+                        layer.msg(res.msg, {icon: 2});
+                    }
+                    layer.close(index);
+                }
+            });
+        });
     });
 
+    // AI Deep Collect placeholder
+    $('#aiDeepCollectBtn').click(function(){
+        layer.msg('AI深度采集功能正在开发中，敬请期待...', {icon: 0, time: 2000});
+    });
+
+    // Row tools
     table.on('tool(dataTableFilter)', function(obj){
         var data = obj.data;
-        if(obj.event === 'del'){
+        if (obj.event === 'del') {
             layer.confirm('确定要删除该条数据吗？', function(index){
                 $.ajax({
-                    url: '/api/data_warehouse', type: 'DELETE', data: {ids: data.id},
+                    url: '/api/data_warehouse', type: 'DELETE', data: {ids: String(data.id)},
                     success: function(res){
-                        if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('dataTable'); }
+                        if (res.code === 0) {
+                            layer.msg(res.msg, {icon: 1});
+                            tableIns.reload({
+                                url: '/api/data_warehouse?page=1&limit=20&source_id=' + currentSourceId
+                            });
+                        }
                         layer.close(index);
                     }
                 });
             });
-        } else if(obj.event === 'view'){
-            var content = '<div style="padding:10px;line-height:1.8;">'
-                + '<p><strong>标题：</strong>' + (data.title || '-') + '</p>'
-                + '<p><strong>URL：</strong>' + (data.url || '-') + '</p>'
-                + '<p><strong>摘要：</strong>' + (data.summary || '-') + '</p>'
-                + '<p><strong>来源：</strong>' + (data.source_name || '-') + '</p>'
-                + '<p><strong>作者：</strong>' + (data.author || '-') + '</p>'
-                + '<p><strong>日期：</strong>' + (data.publish_date || '-') + '</p>'
+        } else if (obj.event === 'view') {
+            var html = '<div style="padding:16px;line-height:1.9;max-height:500px;overflow-y:auto;">'
+                + '<p><strong>标题：</strong>' + escapeHtml(data.title || '-') + '</p>'
+                + '<p><strong>URL：</strong><a href="' + escapeHtml(data.url || '#') + '" target="_blank" style="color:#4895ef;word-break:break-all;">' + escapeHtml(data.url || '-') + '</a></p>'
+                + '<p><strong>摘要：</strong>' + escapeHtml(data.summary || '-') + '</p>'
+                + '<p><strong>采集源：</strong>' + escapeHtml(data.source_name || '-') + '</p>'
+                + '<p><strong>来源：</strong>' + escapeHtml(data.source || '-') + '</p>'
+                + '<p><strong>作者：</strong>' + escapeHtml(data.author || '-') + '</p>'
+                + '<p><strong>发布日期：</strong>' + escapeHtml(data.publish_date || '-') + '</p>'
+                + '<p><strong>采集时间：</strong>' + escapeHtml(data.collected_at || '-') + '</p>'
                 + '<hr>'
-                + '<div style="max-height:300px;overflow-y:auto;white-space:pre-wrap;">' + (data.content || '') + '</div>'
+                + '<div style="white-space:pre-wrap;max-height:250px;overflow-y:auto;background:#f8f8f8;padding:12px;border-radius:6px;font-size:13px;">' + escapeHtml(data.content || '暂无内容') + '</div>'
                 + '</div>';
             layer.open({
                 type: 1,
-                title: '数据详情',
-                area: ['700px', '550px'],
-                content: content
+                title: '数据详情 #' + data.id,
+                area: ['750px', '580px'],
+                content: html
             });
         }
     });
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        var div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
 });
 </script>
 </body>
