@@ -160,6 +160,67 @@ def init_db():
             """
         )
         
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS api_configs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                url TEXT NOT NULL,
+                response_format TEXT DEFAULT 'JSON',
+                request_method TEXT DEFAULT 'GET',
+                request_example TEXT,
+                qps_limit TEXT,
+                qps_description TEXT,
+                remark TEXT,
+                response_example TEXT,
+                is_enabled INTEGER DEFAULT 1,
+                sort_order INTEGER DEFAULT 0,
+                create_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime'))
+            )
+            """
+        )
+        
+        api_count = conn.execute("SELECT count(*) as cnt FROM api_configs").fetchone()["cnt"]
+        if api_count == 0:
+            import json
+            music_response_example = json.dumps({
+                "code": 200,
+                "msg": "成功",
+                "data": {
+                    "song": "悬溺",
+                    "singer": "葛东琪",
+                    "cover": "http://p1.music.126.net/CDhYcShQKH2VAMENuCxWWQ==/109951164166513349.jpg",
+                    "Music": "http://music.163.com/song/media/outer/url?id=1397345903",
+                    "id": 1397345903
+                }
+            }, ensure_ascii=False)
+            conn.execute("""
+                INSERT INTO api_configs (name, url, response_format, request_method, request_example, qps_description, response_example, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                '随机音乐',
+                'https://api.52vmy.cn/api/music/wy/rand',
+                'JSON',
+                'GET',
+                'https://api.52vmy.cn/api/music/wy/rand',
+                '每2秒最多4次 携带Token可无限制',
+                music_response_example,
+                1,
+            ))
+            conn.execute("""
+                INSERT INTO api_configs (name, url, response_format, request_method, request_example, qps_description, remark, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                '天气查询',
+                'https://api.52vmy.cn/api/query/tian',
+                'JSON',
+                'GET',
+                'https://api.52vmy.cn/api/query/tian?city=北京市',
+                '每2秒最多4次 携带Token可无限制',
+                '点击前往三日天气API',
+                2,
+            ))
+
         # 初始化/更新默认采集源（百度新闻）
         source_count = conn.execute("SELECT count(*) as cnt FROM observation_sources").fetchone()["cnt"]
         if source_count == 0:

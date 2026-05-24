@@ -18,6 +18,10 @@ with get_connection() as conn:
         conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (9, 0, '模型引擎', '', 'fas fa-robot', 30)")
         conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (10, 9, '模型管理', '/models', 'fas fa-microchip', 1)")
 
+        # 接口管理模块
+        conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (11, 0, '接口管理', '', 'fas fa-plug', 40)")
+        conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (12, 11, '接口服务', '/api_configs', 'fas fa-cog', 1)")
+
         # 绑定超级管理员角色到所有功能
         role_row = conn.execute("SELECT id FROM roles WHERE name = '超级管理员'").fetchone()
         if role_row:
@@ -42,6 +46,10 @@ with get_connection() as conn:
             conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (9, 0, '模型引擎', '', 'fas fa-robot', 30)")
         if 10 not in existing:
             conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (10, 9, '模型管理', '/models', 'fas fa-microchip', 1)")
+        if 11 not in existing:
+            conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (11, 0, '接口管理', '', 'fas fa-plug', 40)")
+        if 12 not in existing:
+            conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (12, 11, '接口服务', '/api_configs', 'fas fa-cog', 1)")
 
         # 绑定超级管理员角色到所有功能
         role_row = conn.execute("SELECT id FROM roles WHERE name = '超级管理员'").fetchone()

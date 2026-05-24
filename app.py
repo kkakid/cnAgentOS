@@ -23,6 +23,7 @@ from app.controllers.role import RolePageHandler, RoleApiHandler, RoleFunctionAp
 from app.controllers.function import FunctionPageHandler, FunctionApiHandler
 from app.controllers.model_engine import ModelPageHandler, ModelApiHandler, ModelSystemHandler, ModelToggleHandler, ModelTokenStatsHandler, ModelChatTestHandler
 from app.controllers.observation import ObservationPageHandler, ObservationApiHandler, ObservationToggleHandler, CollectPageHandler, CollectApiHandler, DataWarehousePageHandler, DataWarehouseApiHandler
+from app.controllers.api_config import ApiConfigPageHandler, ApiConfigApiHandler, ApiConfigToggleHandler
 # 引入db - model层
 from app.models.db import init_db
 
@@ -104,6 +105,9 @@ def make_app():
         (r"/api/collect", CollectApiHandler),
         (r"/data_warehouse", DataWarehousePageHandler),
         (r"/api/data_warehouse", DataWarehouseApiHandler),
+        (r"/api_configs", ApiConfigPageHandler),
+        (r"/api/api_configs", ApiConfigApiHandler),
+        (r"/api/api_config_toggle", ApiConfigToggleHandler),
     ],
       **settings  
     ) 
