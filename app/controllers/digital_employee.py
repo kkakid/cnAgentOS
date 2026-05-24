@@ -266,6 +266,17 @@ class EmployeeChatApiHandler(BaseHandler):
             self.write({"code": 1, "msg": "未配置API接口地址"})
             return
 
+        alias = employee.get("alias", "")
+        param_text = message
+        if alias and param_text.startswith("@" + alias):
+            param_text = param_text[len(alias) + 1:].strip()
+
+        if employee.get("alias") == "天气" and param_text:
+            city = self._extract_city(param_text)
+            if city:
+                from urllib.parse import urlencode
+                api_url = api_url + "?" + urlencode({"city": city})
+
         try:
             async with httpx.AsyncClient(timeout=30.0) as client:
                 if api_method == "GET":
@@ -289,3 +300,25 @@ class EmployeeChatApiHandler(BaseHandler):
             logger.error(f"API call error: {e}")
             self.set_status(500)
             self.write({"code": 1, "msg": f"API调用出错: {str(e)}"})
+
+    def _extract_city(self, text):
+        if not text:
+            return ""
+        import re
+        text = re.sub(r'[天气][气预][预报]?|怎么样|如何|查询|查一下|今天|明天|后天|热不热|冷不冷|下雨|吗|呢|吧|的|了|在|是', '', text)
+        text = text.strip()
+        common_cities = [
+            "北京", "上海", "广州", "深圳", "成都", "重庆", "杭州", "武汉", "西安", "南京",
+            "天津", "苏州", "长沙", "郑州", "东莞", "青岛", "沈阳", "宁波", "昆明", "大连",
+            "厦门", "合肥", "佛山", "福州", "哈尔滨", "济南", "温州", "长春", "石家庄", "常州",
+            "泉州", "南宁", "贵阳", "南昌", "太原", "烟台", "嘉兴", "南通", "金华", "珠海",
+            "惠州", "徐州", "海口", "乌鲁木齐", "兰州", "呼和浩特", "银川", "西宁", "拉萨",
+            "雅安", "绵阳", "德阳", "宜宾", "南充", "泸州", "达州", "乐山", "自贡", "眉山",
+            "内江", "遂宁", "广安", "巴中", "广元", "资阳", "攀枝花", "阿坝", "甘孜", "凉山",
+        ]
+        for city in sorted(common_cities, key=len, reverse=True):
+            if city in text:
+                return city
+        if len(text) >= 2 and len(text) <= 6:
+            return text
+        return text[:6] if len(text) >= 2 else ""

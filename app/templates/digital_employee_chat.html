@@ -219,6 +219,25 @@
         }
         .quick-action:hover { border-color: var(--accent); color: var(--text); }
 
+        /* Weather card */
+        .weather-card { background: linear-gradient(135deg, #1a3a5c, #1a2a40); border: 1px solid rgba(72,149,239,0.2); padding: 20px; border-radius: 16px; margin: 4px 0; }
+        .wc-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+        .wc-city { font-size: 18px; font-weight: 700; }
+        .wc-temp { font-size: 36px; font-weight: 700; color: #4895ef; }
+        .wc-info { font-size: 14px; color: #c0c0d0; margin-bottom: 4px; }
+        .wc-detail { font-size: 12px; color: #7878a0; margin-bottom: 10px; }
+        .wc-living { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px; }
+        .wc-tag { font-size: 11px; background: rgba(255,255,255,0.06); padding: 3px 10px; border-radius: 12px; color: #a0a0c0; }
+
+        /* Music card */
+        .music-card { display: flex; gap: 16px; align-items: center; background: linear-gradient(135deg, #2a1a3c, #1a2a3c); border: 1px solid rgba(124,92,252,0.2); padding: 20px; border-radius: 16px; margin: 4px 0; }
+        .mc-cover { width: 72px; height: 72px; border-radius: 14px; object-fit: cover; box-shadow: 0 4px 16px rgba(0,0,0,0.3); flex-shrink: 0; }
+        .mc-info { flex: 1; }
+        .mc-song { font-size: 17px; font-weight: 700; margin-bottom: 2px; }
+        .mc-singer { font-size: 13px; color: #a0a0c0; margin-bottom: 6px; }
+        .mc-play { font-size: 12px; color: #7c5cfc; text-decoration: none; padding: 4px 12px; border-radius: 12px; background: rgba(124,92,252,0.15); display: inline-block; transition: all 0.2s; }
+        .mc-play:hover { background: rgba(124,92,252,0.3); }
+
         @media (max-width: 768px) {
             .sidebar { width: 80px; }
             .sidebar .emp-name, .sidebar .emp-alias, .sidebar .emp-badge,
@@ -513,15 +532,37 @@ function formatAPIResult(res) {
     var data = res.data;
     var employee = res.employee || '';
 
+    // Weather API result
+    if (data.data && data.data.city) {
+        var w = data.data;
+        var cur = w.current || {};
+        var living = w.living || [];
+        var html = '<div class="api-result weather-card">'
+            + '<div class="wc-header"><span class="wc-city">' + escHtml(w.city) + '</span>'
+            + '<span class="wc-temp">' + escHtml(w.temp) + '°C</span></div>'
+            + '<div class="wc-info">' + escHtml(w.weather) + ' | ' + escHtml(w.wind) + ' ' + escHtml(w.windSpeed) + '</div>'
+            + '<div class="wc-detail">湿度 ' + escHtml(cur.humidity || '--') + ' | 空气质量 ' + escHtml(cur.air || '--') + ' | ' + escHtml(cur.date || cur.time || '') + '</div>';
+        if (living.length > 0) {
+            html += '<div class="wc-living">';
+            for (var i = 0; i < Math.min(living.length, 6); i++) {
+                html += '<span class="wc-tag">' + escHtml(living[i].name) + ': ' + escHtml(living[i].index) + '</span>';
+            }
+            html += '</div>';
+        }
+        html += '</div>';
+        return html;
+    }
+
     // Music API result
     if (data.data && data.data.song) {
-        return '<div class="api-result">'
-            + '<strong>随机音乐推荐</strong><br><br>'
-            + '歌曲: ' + escHtml(data.data.song) + '<br>'
-            + '歌手: ' + escHtml(data.data.singer) + '<br>'
-            + '封面: <img src="' + escHtml(data.data.cover || '') + '" style="width:60px;border-radius:8px;margin-top:4px;"><br>'
-            + '播放: <a href="' + escHtml(data.data.Music || '') + '" target="_blank" style="color:#4895ef;">点击播放</a>'
-            + '</div>';
+        var m = data.data;
+        return '<div class="api-result music-card">'
+            + (m.cover ? '<img src="' + escHtml(m.cover) + '" class="mc-cover">' : '')
+            + '<div class="mc-info">'
+            + '<div class="mc-song">' + escHtml(m.song) + '</div>'
+            + '<div class="mc-singer">' + escHtml(m.singer) + '</div>'
+            + (m.Music ? '<a class="mc-play" href="' + escHtml(m.Music) + '" target="_blank">▶ 点击播放</a>' : '')
+            + '</div></div>';
     }
 
     // Generic JSON display
