@@ -273,3 +273,58 @@ def init_db():
                     source_selector = '[class*=\"news-source\"] span, [class*=\"source\"] span.c-color-gray'
                 WHERE name = '百度新闻' AND content_selector LIKE '%.result%'
             """)
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS digital_employees (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                alias TEXT NOT NULL UNIQUE,
+                emp_type TEXT NOT NULL DEFAULT 'AI',
+                description TEXT,
+                model_id INTEGER,
+                prompt TEXT,
+                api_config_id INTEGER,
+                is_enabled INTEGER DEFAULT 1,
+                sort_order INTEGER DEFAULT 0,
+                create_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime'))
+            )
+            """
+        )
+
+        emp_count = conn.execute("SELECT count(*) as cnt FROM digital_employees").fetchone()["cnt"]
+        if emp_count == 0:
+            conn.execute("""
+                INSERT INTO digital_employees (name, alias, emp_type, description, model_id, prompt, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, (
+                '川小农',
+                '川小农',
+                'AI',
+                '基于大模型的AI智能助手，可进行多轮对话、知识问答、内容创作等。通过模型引擎中的默认模型+提示词实现智能对话。',
+                1,
+                '你是"川小农"，一位友好、专业的AI智能助手。你的回答应该准确、有条理、易于理解。请用中文回答用户的问题。如果用户问你是谁，请介绍自己是川小农。',
+                1,
+            ))
+            conn.execute("""
+                INSERT INTO digital_employees (name, alias, emp_type, description, api_config_id, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                '天气',
+                '天气',
+                'api',
+                '查询全国城市天气预报，包括温度、天气状况、风力等信息。通过接口管理中的天气查询API提供实时天气数据。',
+                2,
+                2,
+            ))
+            conn.execute("""
+                INSERT INTO digital_employees (name, alias, emp_type, description, api_config_id, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                '音乐',
+                '音乐',
+                'api',
+                '随机推荐音乐，返回歌曲名称、歌手、封面及播放链接。通过接口管理中的随机音乐API提供音乐推荐服务。',
+                1,
+                3,
+            ))

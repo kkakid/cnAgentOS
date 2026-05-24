@@ -22,6 +22,11 @@ with get_connection() as conn:
         conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (11, 0, '接口管理', '', 'fas fa-plug', 40)")
         conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (12, 11, '接口服务', '/api_configs', 'fas fa-cog', 1)")
 
+        # 数字员工模块
+        conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (13, 0, '数字员工', '', 'fas fa-user-tie', 50)")
+        conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (14, 13, '员工管理', '/digital_employees', 'fas fa-users-cog', 1)")
+        conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (15, 13, '员工对话', '/employee_chat', 'fas fa-comments', 2)")
+
         # 绑定超级管理员角色到所有功能
         role_row = conn.execute("SELECT id FROM roles WHERE name = '超级管理员'").fetchone()
         if role_row:
@@ -50,6 +55,12 @@ with get_connection() as conn:
             conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (11, 0, '接口管理', '', 'fas fa-plug', 40)")
         if 12 not in existing:
             conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (12, 11, '接口服务', '/api_configs', 'fas fa-cog', 1)")
+        if 13 not in existing:
+            conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (13, 0, '数字员工', '', 'fas fa-user-tie', 50)")
+        if 14 not in existing:
+            conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (14, 13, '员工管理', '/digital_employees', 'fas fa-users-cog', 1)")
+        if 15 not in existing:
+            conn.execute("INSERT INTO functions (id, parent_id, name, url, icon, sort_order) VALUES (15, 13, '员工对话', '/employee_chat', 'fas fa-comments', 2)")
 
         # 绑定超级管理员角色到所有功能
         role_row = conn.execute("SELECT id FROM roles WHERE name = '超级管理员'").fetchone()

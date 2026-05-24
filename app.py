@@ -24,6 +24,7 @@ from app.controllers.function import FunctionPageHandler, FunctionApiHandler
 from app.controllers.model_engine import ModelPageHandler, ModelApiHandler, ModelSystemHandler, ModelToggleHandler, ModelTokenStatsHandler, ModelChatTestHandler
 from app.controllers.observation import ObservationPageHandler, ObservationApiHandler, ObservationToggleHandler, CollectPageHandler, CollectApiHandler, DataWarehousePageHandler, DataWarehouseApiHandler
 from app.controllers.api_config import ApiConfigPageHandler, ApiConfigApiHandler, ApiConfigToggleHandler
+from app.controllers.digital_employee import DigitalEmployeePageHandler, DigitalEmployeeApiHandler, DigitalEmployeeToggleHandler, EmployeeChatPageHandler, EmployeeChatApiHandler
 # 引入db - model层
 from app.models.db import init_db
 
@@ -108,8 +109,13 @@ def make_app():
         (r"/api_configs", ApiConfigPageHandler),
         (r"/api/api_configs", ApiConfigApiHandler),
         (r"/api/api_config_toggle", ApiConfigToggleHandler),
+        (r"/digital_employees", DigitalEmployeePageHandler),
+        (r"/api/digital_employees", DigitalEmployeeApiHandler),
+        (r"/api/digital_employee_toggle", DigitalEmployeeToggleHandler),
+        (r"/employee_chat", EmployeeChatPageHandler),
+        (r"/api/employee_chat", EmployeeChatApiHandler),
     ],
-      **settings  
+      **settings
     ) 
     
     
