@@ -35,9 +35,8 @@
 <div class="layui-layout layui-layout-admin">
     <div class="layui-header">
         <div class="layui-logo layui-hide-xs layui-bg-black">AI 智能系统管理后台</div>
-        <!-- 头部区域（可配合layui 已有的水平导航） -->
         <ul class="layui-nav layui-layout-left">
-            <li class="layui-nav-item layui-hide-xs"><a href="javascript:;" onclick="document.getElementById('main-iframe').src='/dashboard'">控制台</a></li>
+            <li class="layui-nav-item layui-hide-xs"><a href="javascript:;" data-nav="/dashboard">控制台</a></li>
         </ul>
         <ul class="layui-nav layui-layout-right">
             <li class="layui-nav-item layui-hide layui-show-md-inline-block">
@@ -51,7 +50,7 @@
                         <form id="logout-form" action="/auth/logout" method="post" style="display: none;">
                             {% module xsrf_form_html() %}
                         </form>
-                        <a href="javascript:;" onclick="document.getElementById('logout-form').submit();">退出登录</a>
+                        <a href="javascript:;" id="logout-btn">退出登录</a>
                     </dd>
                 </dl>
             </li>
@@ -60,48 +59,66 @@
 
     <div class="layui-side layui-bg-black">
         <div class="layui-side-scroll">
-            <!-- 左侧导航区域 -->
             <ul class="layui-nav layui-nav-tree" lay-filter="test">
                 {% for menu in menus %}
+                {% if menu.get('children') %}
+                <!-- 有子菜单的父级 -->
                 <li class="layui-nav-item layui-nav-itemed">
-                    <a href="javascript:;" {% if menu.get('url') %}onclick="document.getElementById('main-iframe').src='{{ menu['url'] }}'"{% end %}>
+                    <a href="javascript:;">
                         {% if menu.get('icon') %}<i class="{{ menu['icon'] }} fa-fw"></i> {% end %}{{ menu['name'] }}
                     </a>
-                    {% if menu.get('children') %}
                     <dl class="layui-nav-child">
                         {% for child in menu['children'] %}
-                        <dd>
-                            <a href="javascript:;" onclick="document.getElementById('main-iframe').src='{{ child['url'] }}'">
-                                {% if child.get('icon') %}<i class="{{ child['icon'] }} fa-fw"></i> {% end %}{{ child['name'] }}
-                            </a>
-                        </dd>
+                        <dd><a href="javascript:;" data-nav="{{ child['url'] }}">{% if child.get('icon') %}<i class="{{ child['icon'] }} fa-fw"></i> {% end %}{{ child['name'] }}</a></dd>
                         {% end %}
                     </dl>
-                    {% end %}
                 </li>
+                {% else %}
+                <!-- 独立菜单（无子级） -->
+                <li class="layui-nav-item">
+                    <a href="javascript:;" data-nav="{{ menu['url'] }}">
+                        {% if menu.get('icon') %}<i class="{{ menu['icon'] }} fa-fw"></i> {% end %}{{ menu['name'] }}
+                    </a>
+                </li>
+                {% end %}
                 {% end %}
             </ul>
         </div>
     </div>
 
     <div class="layui-body">
-        <!-- 内容主体区域 -->
         <iframe id="main-iframe" src="/dashboard" name="main-iframe"></iframe>
     </div>
 
     <div class="layui-footer text-center" style="text-align: center;">
-        <!-- 底部固定区域 -->
         © 2026 AI 智能瞭望与智能问数系统
     </div>
 </div>
 
 <script src="{{static_url('dist/layui/layui.js')}}"></script>
 <script>
-    layui.use(['element', 'layer', 'util'], function(){
-        var element = layui.element
-        ,layer = layui.layer
-        ,util = layui.util
-        ,$ = layui.$;
+    layui.use(['element', 'layer'], function(){
+        var element = layui.element;
+        var $ = layui.$;
+        
+        // 统一的 iframe 切换逻辑
+        function switchPage(url) {
+            if (url) {
+                $('#main-iframe').attr('src', url);
+            }
+        }
+
+        // 监听所有带有 data-nav 属性的链接点击
+        $(document).on('click', '[data-nav]', function(e) {
+            e.preventDefault();
+            var url = $(this).data('nav');
+            switchPage(url);
+        });
+
+        // 退出登录
+        $('#logout-btn').on('click', function() {
+            $('#logout-form').submit();
+        });
     });
 </script>
 </body>

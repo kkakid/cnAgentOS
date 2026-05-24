@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>数据仓库</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body { padding: 20px; background-color: #f2f2f2; }
+        .layui-card { margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="layui-card">
+    <div class="layui-card-header">
+        <i class="fas fa-database"></i> 数据仓库
+    </div>
+    <div class="layui-card-body">
+        <div style="margin-bottom:15px;">
+            <select id="sourceFilter" lay-filter="sourceFilter">
+                <option value="0">全部来源</option>
+                {% for s in sources %}
+                <option value="{{ s['id'] }}">{{ s['name'] }}</option>
+                {% end %}
+            </select>
+        </div>
+        
+        <table class="layui-hide" id="dataTable" lay-filter="dataTableFilter"></table>
+        
+        <script type="text/html" id="toolbarDemo">
+            <div class="layui-btn-container">
+                <button class="layui-btn layui-btn-sm layui-btn-danger" lay-event="batchDelete">
+                    <i class="fas fa-trash-alt"></i> 批量删除
+                </button>
+            </div>
+        </script>
+
+        <script type="text/html" id="rowBarDemo">
+            <a class="layui-btn layui-btn-xs" lay-event="view"><i class="fas fa-eye"></i> 查看</a>
+            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+        </script>
+    </div>
+</div>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+function getCookie(name) {
+    var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
+    return r ? r[1] : undefined;
+}
+
+layui.use(['table', 'form', 'layer', 'jquery'], function(){
+    var table = layui.table;
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+    
+    $.ajaxSetup({
+        beforeSend: function(jqXHR, settings) {
+            var type = settings.type.toUpperCase();
+            if (type !== 'GET' && type !== 'HEAD' && type !== 'OPTIONS') {
+                jqXHR.setRequestHeader("X-XSRFToken", getCookie("_xsrf"));
+            }
+        }
+    });
+
+    var currentSourceId = 0;
+
+    function renderTable(sourceId) {
+        var url = '/api/data_warehouse?page=1&limit=20' + (sourceId > 0 ? '&source_id=' + sourceId : '');
+        table.render({
+            elem: '#dataTable'
+            ,url: url
+            ,toolbar: '#toolbarDemo'
+            ,page: { limit: 20, limits: [20, 40, 60] }
+            ,cols: [[
+                {type: 'checkbox', fixed: 'left'}
+                ,{field: 'id', title: 'ID', width: 60, sort: true, fixed: 'left'}
+                ,{field: 'title', title: '标题', width: 300}
+                ,{field: 'summary', title: '摘要'}
+                ,{field: 'source_name', title: '来源', width: 100}
+                ,{field: 'author', title: '作者', width: 100}
+                ,{field: 'publish_date', title: '日期', width: 120}
+                ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 120}
+            ]]
+        });
+    }
+    renderTable(0);
+
+    form.on('select(sourceFilter)', function(data){
+        currentSourceId = parseInt(data.value);
+        renderTable(currentSourceId);
+    });
+
+    table.on('toolbar(dataTableFilter)', function(obj){
+        if(obj.event === 'batchDelete'){
+            var checkStatus = table.checkStatus(obj.config.id);
+            if(checkStatus.data.length === 0){
+                layer.msg('请至少选择一行数据');
+                return;
+            }
+            layer.confirm('确定要删除选中的 ' + checkStatus.data.length + ' 条数据吗？', function(index){
+                var ids = checkStatus.data.map(function(item){ return item.id; }).join(',');
+                $.ajax({
+                    url: '/api/data_warehouse', type: 'DELETE', data: {ids: ids},
+                    success: function(res){
+                        if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('dataTable'); }
+                        else { layer.msg(res.msg, {icon:2}); }
+                        layer.close(index);
+                    }
+                });
+            });
+        }
+    });
+
+    table.on('tool(dataTableFilter)', function(obj){
+        var data = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定要删除该条数据吗？', function(index){
+                $.ajax({
+                    url: '/api/data_warehouse', type: 'DELETE', data: {ids: data.id},
+                    success: function(res){
+                        if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('dataTable'); }
+                        layer.close(index);
+                    }
+                });
+            });
+        } else if(obj.event === 'view'){
+            var content = '<div style="padding:10px;line-height:1.8;">'
+                + '<p><strong>标题：</strong>' + (data.title || '-') + '</p>'
+                + '<p><strong>URL：</strong>' + (data.url || '-') + '</p>'
+                + '<p><strong>摘要：</strong>' + (data.summary || '-') + '</p>'
+                + '<p><strong>来源：</strong>' + (data.source_name || '-') + '</p>'
+                + '<p><strong>作者：</strong>' + (data.author || '-') + '</p>'
+                + '<p><strong>日期：</strong>' + (data.publish_date || '-') + '</p>'
+                + '<hr>'
+                + '<div style="max-height:300px;overflow-y:auto;white-space:pre-wrap;">' + (data.content || '') + '</div>'
+                + '</div>';
+            layer.open({
+                type: 1,
+                title: '数据详情',
+                area: ['700px', '550px'],
+                content: content
+            });
+        }
+    });
+});
+</script>
+</body>
+</html>

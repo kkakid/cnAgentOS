@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -c \"from app.models.db import get_connection; conn = next\\(get_connection\\(\\)\\); rows = conn.execute\\(\\\\\"SELECT * FROM functions ORDER BY sort_order, id\\\\\"\\).fetchall\\(\\); conn.close\\(\\); [print\\(f'ID={r[\\\\\"id\\\\\"]}, parent={r[\\\\\"parent_id\\\\\"]}, name={r[\\\\\"name\\\\\"]}, url={r[\\\\\"url\\\\\"]}'\\) for r in rows]\")",
+      "Bash(python -c \"from app.models.db import get_connection; conn = get_connection\\(\\); rows = conn.execute\\('SELECT * FROM functions ORDER BY sort_order, id'\\).fetchall\\(\\); [print\\(f'ID={r[\\\\\"id\\\\\"]}, parent={r[\\\\\"parent_id\\\\\"]}, name={r[\\\\\"name\\\\\"]}, url={r[\\\\\"url\\\\\"]}'\\) for r in rows]; conn.close\\(\\)\")",
+      "Bash(python -c ' *)"
+    ]
+  }
+}

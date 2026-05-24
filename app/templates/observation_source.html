@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>瞭望数据源管理</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body { padding: 20px; background-color: #f2f2f2; }
+        .layui-card { margin-bottom: 15px; }
+        .selector-hint { font-size: 12px; color: #999; margin-top: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="layui-card">
+    <div class="layui-card-header">
+        <i class="fas fa-satellite"></i> 瞭望数据源管理
+    </div>
+    <div class="layui-card-body">
+        <table class="layui-hide" id="sourceTable" lay-filter="sourceTableFilter"></table>
+        
+        <script type="text/html" id="toolbarDemo">
+            <div class="layui-btn-container">
+                <button class="layui-btn layui-btn-sm layui-btn-normal" lay-event="add">
+                    <i class="fas fa-plus"></i> 新增采集源
+                </button>
+            </div>
+        </script>
+
+        <script type="text/html" id="rowBarDemo">
+            {% raw '{{# if(d.is_enabled === 1) { }}' %}
+                <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
+                <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="toggle"><i class="fas fa-eye-slash"></i> 禁用</a>
+            {% raw '{{# } else { }}' %}
+                <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="toggle"><i class="fas fa-eye"></i> 启用</a>
+            {% raw '{{# } }}' %}
+            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+        </script>
+    </div>
+</div>
+
+<!-- 新增/编辑表单 -->
+<form class="layui-form" id="sourceForm" style="display:none; padding:15px 20px 0 0; max-height:500px; overflow-y:auto;" lay-filter="sourceFormFilter">
+    <input type="hidden" name="id" id="sourceId">
+    
+    <div class="layui-form-item">
+        <label class="layui-form-label">采集源名称</label>
+        <div class="layui-input-block">
+            <input type="text" name="name" required lay-verify="required" placeholder="如: 百度新闻" class="layui-input">
+        </div>
+    </div>
+    
+    <div class="layui-form-item layui-form-text">
+        <label class="layui-form-label">入口URL模板</label>
+        <div class="layui-input-block">
+            <textarea name="entry_url" required lay-verify="required" placeholder="支持{keyword}和{pn}占位符" class="layui-textarea" rows="3"></textarea>
+        </div>
+    </div>
+    
+    <div class="layui-form-item layui-form-text">
+        <label class="layui-form-label">URL说明</label>
+        <div class="layui-input-block">
+            <textarea name="entry_url_desc" placeholder="说明占位符含义和分页规则" class="layui-textarea" rows="2"></textarea>
+        </div>
+    </div>
+    
+    <div class="layui-form-item layui-form-text">
+        <label class="layui-form-label">Request Headers</label>
+        <div class="layui-input-block">
+            <textarea name="headers_json" placeholder='{"User-Agent":"Mozilla/5.0...","Accept":"text/html..."}' class="layui-textarea" rows="5"></textarea>
+            <div class="selector-hint">JSON格式，至少包含User-Agent</div>
+        </div>
+    </div>
+    
+    <div class="layui-collapse" lay-filter="ruleCollapse">
+        <div class="layui-colla-item">
+            <h2 class="layui-colla-title">选择器规则配置</h2>
+            <div class="layui-colla-content layui-show">
+                <div class="layui-form-item">
+                    <label class="layui-form-label">内容选择器</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="content_selector" placeholder="如: .result (每条数据的外层容器)" class="layui-input">
+                        <div class="selector-hint">每条数据的父级选择器</div>
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">标题选择器</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="title_selector" placeholder="如: .c-title a" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">摘要选择器</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="summary_selector" placeholder="如: .c-summary" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">链接选择器</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="link_selector" placeholder="如: .c-title a" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">日期选择器</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="date_selector" placeholder="如: .c-span-last" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">作者选择器</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="author_selector" placeholder="如: .c-author" class="layui-input">
+                    </div>
+                </div>
+                <div class="layui-form-item">
+                    <label class="layui-form-label">来源选择器</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="source_selector" placeholder="如: .c-source" class="layui-input">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="layui-form-item">
+        <label class="layui-form-label">排序</label>
+        <div class="layui-input-block">
+            <input type="number" name="sort_order" value="0" class="layui-input" style="width:100px;">
+        </div>
+    </div>
+    <button lay-submit lay-filter="submitSource" id="submitBtn" style="display:none;"></button>
+</form>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+function getCookie(name) {
+    var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
+    return r ? r[1] : undefined;
+}
+
+layui.use(['table', 'form', 'layer', 'jquery', 'element'], function(){
+    var table = layui.table;
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+    var element = layui.element;
+    
+    $.ajaxSetup({
+        beforeSend: function(jqXHR, settings) {
+            var type = settings.type.toUpperCase();
+            if (type !== 'GET' && type !== 'HEAD' && type !== 'OPTIONS') {
+                jqXHR.setRequestHeader("X-XSRFToken", getCookie("_xsrf"));
+            }
+        }
+    });
+
+    table.render({
+        elem: '#sourceTable'
+        ,url: '/api/observation_sources'
+        ,toolbar: '#toolbarDemo'
+        ,page: true
+        ,cols: [[
+            {field: 'id', title: 'ID', width: 60}
+            ,{field: 'name', title: '采集源名称', width: 120}
+            ,{field: 'entry_url', title: '入口URL', templet: function(d){ return d.entry_url.substring(0, 40) + '...'; }}
+            ,{field: 'content_selector', title: '内容选择器', width: 120}
+            ,{field: 'is_enabled', title: '状态', width: 80, templet: function(d){
+                return d.is_enabled === 1 ? '<span class="layui-badge layui-bg-green">启用</span>' : '<span class="layui-badge layui-bg-gray">禁用</span>';
+            }}
+            ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 180}
+        ]]
+    });
+
+    table.on('toolbar(sourceTableFilter)', function(obj){
+        if(obj.event === 'add'){
+            openSourceForm('新增采集源');
+        }
+    });
+
+    table.on('tool(sourceTableFilter)', function(obj){
+        var data = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定要删除采集源 [' + data.name + '] 吗？', function(index){
+                $.ajax({
+                    url: '/api/observation_sources', type: 'DELETE', data: {id: data.id},
+                    success: function(res){
+                        if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('sourceTable'); }
+                        layer.close(index);
+                    }
+                });
+            });
+        } else if(obj.event === 'edit'){
+            openSourceForm('编辑采集源', data);
+        } else if(obj.event === 'toggle'){
+            $.ajax({
+                url: '/api/observation_toggle', type: 'POST', data: {id: data.id},
+                success: function(res){
+                    if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('sourceTable'); }
+                }
+            });
+        }
+    });
+
+    function openSourceForm(title, data) {
+        var isEdit = !!data;
+        $('#sourceForm')[0].reset();
+        form.render();
+        $('#sourceId').val('');
+        
+        if(isEdit){
+            form.val('sourceFormFilter', {
+                "id": data.id, "name": data.name, "entry_url": data.entry_url,
+                "entry_url_desc": data.entry_url_desc, "headers_json": data.headers_json || "{}",
+                "content_selector": data.content_selector, "title_selector": data.title_selector,
+                "summary_selector": data.summary_selector, "link_selector": data.link_selector,
+                "date_selector": data.date_selector, "author_selector": data.author_selector,
+                "source_selector": data.source_selector, "sort_order": data.sort_order
+            });
+        } else {
+            form.val('sourceFormFilter', {"headers_json": '{\n  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"\n}'});
+        }
+
+        layer.open({
+            type: 1, title: title, area: ['700px', '650px'], content: $('#sourceForm'),
+            btn: ['确定', '取消'],
+            yes: function(index){ $('#submitBtn').click(); },
+            btn2: function(index){ layer.close(index); }
+        });
+    }
+
+    form.on('submit(submitSource)', function(data){
+        var field = data.field;
+        var type = field.id ? 'PUT' : 'POST';
+        $.ajax({
+            url: '/api/observation_sources', type: type, data: field,
+            success: function(res){
+                if(res.code === 0){ layer.closeAll('page'); layer.msg(res.msg, {icon:1}); table.reload('sourceTable'); }
+                else { layer.msg(res.msg, {icon:2}); }
+            }
+        });
+        return false;
+    });
+});
+</script>
+</body>
+</html>

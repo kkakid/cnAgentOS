@@ -3,9 +3,16 @@
 # 服务器容器：提供http容器服务，程序放置于该容器中运行
 # 程序：本体+智能瞭望与智能问数系统
 import os
+import logging
 import tornado.ioloop
 import tornado.web
 from tornado.httpserver import HTTPServer
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    datefmt="%Y-%m-%d %H:%M:%S",
+)
 
 #from app.controllers.base import BaseHandler
 # 引入 auth controller层
@@ -15,6 +22,7 @@ from app.controllers.user import UserPageHandler, UserApiHandler, UserRoleApiHan
 from app.controllers.role import RolePageHandler, RoleApiHandler, RoleFunctionApiHandler
 from app.controllers.function import FunctionPageHandler, FunctionApiHandler
 from app.controllers.model_engine import ModelPageHandler, ModelApiHandler, ModelSystemHandler, ModelToggleHandler, ModelTokenStatsHandler, ModelChatTestHandler
+from app.controllers.observation import ObservationPageHandler, ObservationApiHandler, ObservationToggleHandler, CollectPageHandler, CollectApiHandler, DataWarehousePageHandler, DataWarehouseApiHandler
 # 引入db - model层
 from app.models.db import init_db
 
@@ -89,6 +97,13 @@ def make_app():
         (r"/api/model_toggle", ModelToggleHandler),
         (r"/api/model_token_stats", ModelTokenStatsHandler),
         (r"/api/model_chat_test", ModelChatTestHandler),
+        (r"/observation_sources", ObservationPageHandler),
+        (r"/api/observation_sources", ObservationApiHandler),
+        (r"/api/observation_toggle", ObservationToggleHandler),
+        (r"/collect", CollectPageHandler),
+        (r"/api/collect", CollectApiHandler),
+        (r"/data_warehouse", DataWarehousePageHandler),
+        (r"/api/data_warehouse", DataWarehouseApiHandler),
     ],
       **settings  
     ) 
@@ -98,10 +113,7 @@ if __name__ == "__main__":
     # 启动程序前，检查并初始化数据库
     init_db()
     app = make_app()
-    server = HTTPServer(app)
-    server.bind(10086)
-    # 自动CPU核心数
-    server.start()
+    app.listen(10086)
     
-    print("===== Server 启动成功 ===== 端口：10086 =====",flush=True)
+    print("===== Server 启动成功 ===== 端口：10086 =====", flush=True)
     tornado.ioloop.IOLoop.current().start()
