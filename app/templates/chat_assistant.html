@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 智能问数</title>
+<link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+<style>
+:root {
+  --bg: #f7f7f8; --sidebar-bg: #202123; --sidebar-hover: #2b2c31;
+  --border: #e5e5e8; --text: #343541; --text-dim: #8e8ea0;
+  --accent: #19c37d; --accent2: #7c5cfc; --white: #fff;
+  --msg-user: #f7f7f8; --msg-bot: #fff; --input-bg: #fff;
+  --shadow: 0 0 15px rgba(0,0,0,0.04);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { height:100vh; display:flex; font-family:'SF Pro Display','PingFang SC','Microsoft YaHei',sans-serif; color:var(--text); background:var(--white); }
+
+/* Sidebar */
+.sidebar { width:280px; background:var(--sidebar-bg); color:#ececf1; display:flex; flex-direction:column; flex-shrink:0; }
+.sidebar-header { padding:14px 16px; border-bottom:1px solid rgba(255,255,255,0.1); }
+.new-chat-btn { width:100%; padding:12px; background:transparent; border:1px solid rgba(255,255,255,0.2); border-radius:8px; color:#fff; font-size:14px; cursor:pointer; transition:all 0.2s; display:flex; align-items:center; gap:8px; justify-content:center; }
+.new-chat-btn:hover { background:rgba(255,255,255,0.08); }
+.model-select { width:100%; margin-top:8px; padding:8px 10px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.1); border-radius:6px; color:#ececf1; font-size:12px; outline:none; cursor:pointer; }
+.model-select option { background:#202123; color:#ececf1; }
+.history-list { flex:1; overflow-y:auto; padding:8px; }
+.history-item { padding:10px 12px; border-radius:8px; cursor:pointer; font-size:13px; margin-bottom:2px; display:flex; align-items:center; gap:8px; transition:all 0.15s; position:relative; }
+.history-item:hover { background:var(--sidebar-hover); }
+.history-item.active { background:rgba(255,255,255,0.1); }
+.history-item .conv-title { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.history-item .del-btn { display:none; color:#8e8ea0; font-size:12px; padding:2px 6px; border-radius:4px; }
+.history-item:hover .del-btn { display:block; }
+.history-item .del-btn:hover { color:#ef4444; background:rgba(239,68,68,0.15); }
+.sidebar-footer { padding:12px 16px; border-top:1px solid rgba(255,255,255,0.1); font-size:12px; }
+.sidebar-footer a { color:#8e8ea0; text-decoration:none; display:block; padding:6px 0; transition:color 0.2s; }
+.sidebar-footer a:hover { color:#ececf1; }
+.sidebar-footer .user-info { color:#8e8ea0; margin-bottom:8px; }
+
+/* Chat area */
+.chat-area { flex:1; display:flex; flex-direction:column; min-width:0; background:var(--bg); }
+.chat-header { padding:14px 24px; border-bottom:1px solid var(--border); background:var(--white); font-size:14px; font-weight:600; display:flex; align-items:center; gap:12px; }
+.chat-header .model-badge { font-size:11px; padding:2px 10px; border-radius:10px; background:#f0f0f0; color:#666; font-weight:400; }
+.messages { flex:1; overflow-y:auto; padding:24px 0; }
+.msg-row { padding:20px 24px; display:flex; gap:16px; max-width:900px; margin:0 auto; width:100%; }
+.msg-row.user { background:var(--msg-user); }
+.msg-row.bot { background:var(--msg-bot); }
+.msg-avatar { width:30px; height:30px; border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+.msg-avatar.user { background:#5436da; color:#fff; }
+.msg-avatar.bot { background:var(--accent); color:#fff; }
+.msg-content { flex:1; min-width:0; font-size:15px; line-height:1.75; }
+.msg-content p { margin:4px 0; }
+.msg-content pre { background:#1e1e2e; color:#cdd6f4; padding:16px; border-radius:8px; overflow-x:auto; font-size:13px; line-height:1.5; margin:8px 0; }
+.msg-content code { font-family:'Consolas','Courier New',monospace; font-size:13px; background:rgba(0,0,0,0.05); padding:2px 5px; border-radius:4px; }
+.msg-content pre code { background:none; padding:0; }
+.msg-content h1,.msg-content h2,.msg-content h3 { margin:12px 0 4px; font-weight:600; }
+.msg-content ul,.msg-content ol { padding-left:20px; margin:4px 0; }
+.msg-content blockquote { border-left:3px solid var(--accent); padding-left:12px; color:#666; margin:8px 0; }
+.msg-content table { border-collapse:collapse; margin:8px 0; width:100%; }
+.msg-content th,.msg-content td { border:1px solid #ddd; padding:8px 12px; text-align:left; font-size:13px; }
+.msg-content th { background:#f5f5f5; font-weight:600; }
+.msg-content a { color:#4895ef; }
+.msg-content img { max-width:100%; border-radius:8px; }
+.cursor-blink { animation:blink 1s infinite; color:var(--accent); }
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
+
+/* Welcome */
+.welcome { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px; text-align:center; }
+.welcome h2 { font-size:28px; margin-bottom:8px; }
+.welcome p { color:var(--text-dim); margin-bottom:32px; font-size:14px; }
+.quick-cards { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; max-width:700px; }
+.quick-card { padding:14px 20px; background:var(--white); border:1px solid var(--border); border-radius:12px; cursor:pointer; font-size:13px; transition:all 0.2s; text-align:left; max-width:200px; }
+.quick-card:hover { border-color:var(--accent); box-shadow:var(--shadow); }
+.quick-card .qc-icon { font-size:20px; margin-bottom:6px; }
+
+/* Input area */
+.input-area { padding:16px 24px 24px; max-width:900px; margin:0 auto; width:100%; }
+.input-row { display:flex; gap:10px; background:var(--white); border:1px solid var(--border); border-radius:16px; padding:8px 12px; box-shadow:var(--shadow); transition:border-color 0.3s; }
+.input-row:focus-within { border-color:var(--accent); box-shadow:0 0 0 3px rgba(25,195,125,0.1); }
+.input-row textarea { flex:1; border:none; outline:none; resize:none; font-size:15px; font-family:inherit; line-height:1.5; padding:4px 0; max-height:150px; min-height:24px; background:transparent; }
+.input-row textarea::placeholder { color:#c5c5d2; }
+.send-btn { width:38px; height:38px; border-radius:8px; background:var(--text); border:none; color:#fff; cursor:pointer; font-size:14px; flex-shrink:0; align-self:flex-end; transition:all 0.2s; display:flex; align-items:center; justify-content:center; }
+.send-btn:hover { background:#000; }
+.send-btn:disabled { opacity:0.3; cursor:not-allowed; }
+.input-hint { font-size:11px; color:var(--text-dim); text-align:center; margin-top:8px; }
+
+/* Loading spinner */
+.spinner { display:inline-block; width:14px; height:14px; border:2px solid rgba(0,0,0,0.1); border-top-color:var(--accent); border-radius:50%; animation:spin 0.6s linear infinite; }
+@keyframes spin { to{transform:rotate(360deg)} }
+
+/* Responsive */
+@media(max-width:768px){ .sidebar{width:60px} .sidebar .new-chat-btn span,.sidebar .model-select,.sidebar .history-item .conv-title,.sidebar .history-item .del-btn,.sidebar-footer{display:none} .msg-row{padding:16px} }
+</style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-header">
+    <button class="new-chat-btn" onclick="newConversation()"><i class="fas fa-plus"></i> <span>新对话</span></button>
+    <select class="model-select" id="modelSelect" onchange="switchModel(this.value)"><option value="">加载模型...</option></select>
+  </div>
+  <div class="history-list" id="historyList"></div>
+  <div class="sidebar-footer">
+    <div class="user-info"><i class="fas fa-user-circle"></i> <span id="sidebarUsername">用户</span></div>
+    <a href="/"><i class="fas fa-th-large"></i> 管理后台</a>
+    <a href="/auth/logout" onclick="event.preventDefault();logout()"><i class="fas fa-sign-out-alt"></i> 退出登录</a>
+  </div>
+</div>
+
+<!-- Chat Area -->
+<div class="chat-area">
+  <div class="chat-header"><span id="chatTitle">AI 智能问数</span><span class="model-badge" id="modelBadge">默认模型</span></div>
+  <div class="messages" id="messages">
+    <div class="welcome" id="welcomeScreen">
+      <h2><i class="fas fa-robot" style="color:var(--accent)"></i> AI 智能问数</h2>
+      <p>基于大模型的智能对话与数据分析助手</p>
+      <div class="quick-cards">
+        <div class="quick-card" onclick="sendQuick('最新采集的数据有哪些？')"><div class="qc-icon">📊</div>查询最新采集数据</div>
+        <div class="quick-card" onclick="sendQuick('已完成深度采集的数据有多少条？')"><div class="qc-icon">🔍</div>深度采集统计</div>
+        <div class="quick-card" onclick="sendQuick('@天气 北京天气怎么样？')"><div class="qc-icon">🌤️</div>@天气 查天气</div>
+        <div class="quick-card" onclick="sendQuick('@音乐 给我推荐一首歌')"><div class="qc-icon">🎵</div>@音乐 听首歌</div>
+      </div>
+    </div>
+  </div>
+  <div class="input-area">
+    <div class="input-row"><textarea id="msgInput" rows="1" placeholder="输入消息，@数字员工 调用专属服务..." onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea><button class="send-btn" id="sendBtn" onclick="sendMessage()"><i class="fas fa-arrow-up"></i></button></div>
+    <div class="input-hint">支持 @数字员工 | AI模型可查询数据库 | Markdown渲染</div>
+  </div>
+</div>
+
+<script>
+var currentConvId = null, currentModelId = null, isStreaming = false, allModels = [];
+
+function getCookie(n){var r=document.cookie.match("\\b"+n+"=([^;]*)\\b");return r?r[1]:undefined}
+document.getElementById('sidebarUsername').textContent = decodeURIComponent(getCookie('username')||'用户');
+
+// Model loader
+function loadModels(){
+  var x=new XMLHttpRequest();
+  x.open('GET','/api/models?page=1&limit=50');
+  x.setRequestHeader('X-XSRFToken',getCookie('_xsrf'));
+  x.onload=function(){
+    var r=JSON.parse(x.responseText);
+    if(r.code===0){
+      allModels=r.data.filter(function(m){return m.is_enabled===1});
+      var s='<option value="">默认模型</option>';
+      for(var i=0;i<allModels.length;i++){
+        s+='<option value="'+allModels[i].id+'"'+(currentModelId==allModels[i].id?' selected':'')+'>'+allModels[i].name+'</option>';
+      }
+      document.getElementById('modelSelect').innerHTML=s;
+    }
+  };
+  x.send();
+}
+
+function switchModel(id){ currentModelId=id||null; }
+
+// History
+function loadHistory(){
+  var x=new XMLHttpRequest();
+  x.open('GET','/api/conversations');
+  x.setRequestHeader('X-XSRFToken',getCookie('_xsrf'));
+  x.onload=function(){
+    var r=JSON.parse(x.responseText);
+    if(r.code===0){
+      var h='';
+      for(var i=0;i<r.data.length;i++){
+        var c=r.data[i];
+        h+='<div class="history-item'+(c.id==currentConvId?' active':'')+'" onclick="loadConversation('+c.id+')"><i class="fas fa-message"></i><span class="conv-title">'+escHtml(c.title||'新对话')+'</span><span class="del-btn" onclick="event.stopPropagation();deleteConv('+c.id+')"><i class="fas fa-trash"></i></span></div>';
+      }
+      if(r.data.length===0)h='<div style="text-align:center;padding:20px;color:#8e8ea0;font-size:12px;">暂无对话记录</div>';
+      document.getElementById('historyList').innerHTML=h;
+    }
+  };
+  x.send();
+}
+
+function newConversation(){
+  currentConvId=null;
+  document.getElementById('messages').innerHTML='<div class="welcome" id="welcomeScreen"><h2><i class="fas fa-robot" style="color:var(--accent)"></i> AI 智能问数</h2><p>基于大模型的智能对话与数据分析助手</p><div class="quick-cards"><div class="quick-card" onclick="sendQuick(\'最新采集的数据有哪些？\')"><div class="qc-icon">📊</div>查询最新采集数据</div><div class="quick-card" onclick="sendQuick(\'已完成深度采集的数据有多少条？\')"><div class="qc-icon">🔍</div>深度采集统计</div><div class="quick-card" onclick="sendQuick(\'@天气 北京天气怎么样？\')"><div class="qc-icon">🌤️</div>@天气 查天气</div><div class="quick-card" onclick="sendQuick(\'@音乐 给我推荐一首歌\')"><div class="qc-icon">🎵</div>@音乐 听首歌</div></div></div>';
+  document.getElementById('chatTitle').textContent='AI 智能问数';
+  document.getElementById('msgInput').focus();
+  loadHistory();
+}
+
+function loadConversation(id){
+  currentConvId=id;
+  document.getElementById('welcomeScreen')&&(document.getElementById('welcomeScreen').style.display='none');
+  document.getElementById('messages').innerHTML='<div style="text-align:center;padding:40px;color:var(--text-dim)"><div class="spinner"></div> 加载中...</div>';
+  var x=new XMLHttpRequest();
+  x.open('GET','/api/messages?conversation_id='+id);
+  x.setRequestHeader('X-XSRFToken',getCookie('_xsrf'));
+  x.onload=function(){
+    var r=JSON.parse(x.responseText);
+    if(r.code===0){
+      var msgs=document.getElementById('messages'); msgs.innerHTML='';
+      for(var i=0;i<r.data.length;i++){
+        var m=r.data[i];
+        appendMessage(m.role,m.content,false);
+      }
+      msgs.scrollTop=msgs.scrollHeight;
+      // Update title from first user message
+      for(var j=0;j<r.data.length;j++){if(r.data[j].role==='user'){document.getElementById('chatTitle').textContent=r.data[j].content.substring(0,40);break}}
+    }
+    loadHistory();
+  };
+  x.send();
+}
+
+function deleteConv(id){
+  if(!confirm('确定删除该对话？'))return;
+  var x=new XMLHttpRequest();
+  x.open('DELETE','/api/conversations?id='+id);
+  x.setRequestHeader('X-XSRFToken',getCookie('_xsrf'));
+  x.onload=function(){if(currentConvId==id)newConversation();loadHistory();};
+  x.send();
+}
+
+// Chat
+function sendQuick(msg){document.getElementById('msgInput').value=msg;sendMessage();}
+
+function handleKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}}
+function autoResize(t){t.style.height='auto';t.style.height=Math.min(t.scrollHeight,150)+'px';}
+
+function sendMessage(){
+  var input=document.getElementById('msgInput');
+  var msg=input.value.trim();
+  if(!msg||isStreaming)return;
+  var welcome=document.getElementById('welcomeScreen');
+  if(welcome)welcome.style.display='none';
+  input.value='';input.style.height='auto';
+  appendMessage('user',msg,false);
+  scrollBottom();
+
+  var botEl=appendMessage('bot','<span class="spinner"></span> 思考中...',true);
+  isStreaming=true;
+  document.getElementById('sendBtn').disabled=true;
+
+  var x=new XMLHttpRequest();
+  x.open('POST','/api/chat_assistant');
+  x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
+  x.setRequestHeader('X-XSRFToken',getCookie('_xsrf'));
+
+  var body='message='+encodeURIComponent(msg);
+  if(currentConvId)body+='&conversation_id='+currentConvId;
+  if(currentModelId)body+='&model_id='+currentModelId;
+
+  var fullContent='',lastProcessed=0,hasContent=false;
+
+  x.onreadystatechange=function(){
+    if(x.readyState===3||x.readyState===4){
+      var newText=x.responseText.substring(lastProcessed);
+      lastProcessed=x.responseText.length;
+      var lines=newText.split('\n');
+      for(var i=0;i<lines.length;i++){
+        var line=lines[i].trim();
+        if(!line||line.indexOf('data: ')!==0)continue;
+        var data=line.substring(6);
+        try{
+          var evt=JSON.parse(data);
+          if(evt.type==='chunk'){
+            if(!hasContent){botEl.querySelector('.msg-content').innerHTML='';hasContent=true;}
+            fullContent+=evt.content;
+            botEl.querySelector('.msg-content').innerHTML=renderMarkdown(fullContent)+'<span class="cursor-blink">|</span>';
+            scrollBottom();
+          }else if(evt.type==='connected'){
+            if(evt.conv_id&&!currentConvId){currentConvId=evt.conv_id;document.getElementById('chatTitle').textContent=msg.substring(0,40);}
+          }else if(evt.type==='status'){
+            botEl.querySelector('.msg-content').innerHTML='<span class="spinner"></span> '+escHtml(evt.message);
+          }else if(evt.type==='done'){
+            if(evt.conv_id&&!currentConvId)currentConvId=evt.conv_id;
+            botEl.querySelector('.msg-content').innerHTML=renderMarkdown(fullContent||'收到回复');
+            isStreaming=false;document.getElementById('sendBtn').disabled=false;
+            loadHistory();scrollBottom();
+          }else if(evt.type==='error'){
+            botEl.querySelector('.msg-content').innerHTML='<span style="color:#ef4444">❌ '+escHtml(evt.message)+'</span>';
+            isStreaming=false;document.getElementById('sendBtn').disabled=false;
+            loadHistory();
+          }
+        }catch(e){}
+      }
+    }
+  };
+  x.onerror=function(){
+    botEl.querySelector('.msg-content').innerHTML='<span style="color:#ef4444">❌ 网络错误</span>';
+    isStreaming=false;document.getElementById('sendBtn').disabled=false;
+  };
+  x.send(body);
+}
+
+function appendMessage(role,content,isBot){
+  var div=document.createElement('div');
+  div.className='msg-row '+(role==='user'?'user':'bot');
+  var avatarIcon=role==='user'?'fa-user':'fa-robot';
+  var avatarClass=role==='user'?'user':'bot';
+  div.innerHTML='<div class="msg-avatar '+avatarClass+'"><i class="fas '+avatarIcon+'"></i></div><div class="msg-content">'+(isBot?content:escHtml(content))+'</div>';
+  document.getElementById('messages').appendChild(div);
+  return div;
+}
+
+function scrollBottom(){var m=document.getElementById('messages');setTimeout(function(){m.scrollTop=m.scrollHeight},50);}
+
+// Simple Markdown renderer
+function renderMarkdown(text){
+  if(!text)return '';
+  // Trusted HTML cards from backend (weather, music, etc.) — render directly
+  if(/^<div\s/i.test(text))return text;
+  var html=escHtml(text);
+  // Code blocks (before other transforms to avoid inner conflicts)
+  html=html.replace(/```(\w*)\n([\s\S]*?)```/g,function(_,lang,code){return '<pre><code>'+code.replace(/</g,'&lt;').replace(/>/g,'&gt;')+'</code></pre>'});
+  // Inline code (must run after blocks)
+  html=html.replace(/`([^`]+)`/g,'<code>$1</code>');
+  // Bold / Italic
+  html=html.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  html=html.replace(/\*([^*]+)\*/g,'<em>$1</em>');
+  // Headings
+  html=html.replace(/^### (.+)$/gm,'<h3>$1</h3>');
+  html=html.replace(/^## (.+)$/gm,'<h2>$1</h2>');
+  html=html.replace(/^# (.+)$/gm,'<h1>$1</h1>');
+  // Lists
+  html=html.replace(/^- (.+)$/gm,'<li>$1</li>');
+  html=html.replace(/(<li>.*<\/li>)/s,function(m){return '<ul>'+m+'</ul>'});
+  html=html.replace(/^\d+\. (.+)$/gm,'<li>$1</li>');
+  // Blockquote
+  html=html.replace(/^> (.+)$/gm,'<blockquote>$1</blockquote>');
+  html=html.replace(/^---$/gm,'<hr>');
+  // Paragraphs
+  html=html.replace(/\n\n/g,'</p><p>');
+  html=html.replace(/\n/g,'<br>');
+  html='<p>'+html+'</p>';
+  html=html.replace(/<p><\/p>/g,'');
+  // Links
+  html=html.replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a href=\"$2\" target=\"_blank\">$1</a>');
+  return html;
+}
+
+function escHtml(s){if(!s)return'';var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+
+function logout(){var f=document.createElement('form');f.method='POST';f.action='/auth/logout';var t=document.createElement('input');t.type='hidden';t.name='_xsrf';t.value=getCookie('_xsrf');f.appendChild(t);document.body.appendChild(f);f.submit();}
+
+// Init
+loadModels();
+loadHistory();
+document.getElementById('msgInput').focus();
+</script>
+</body>
+</html>

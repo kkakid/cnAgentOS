@@ -6,6 +6,20 @@ class IndexHandler(BaseHandler):
     @tornado.web.authenticated
     def get(self):
         username = self.current_user
+
+        # 非管理员用户重定向到聊天助手
+        with get_connection() as conn:
+            user = conn.execute("SELECT id FROM users WHERE username=?", (username,)).fetchone()
+            if user:
+                role_row = conn.execute(
+                    """SELECT r.is_system FROM roles r
+                       INNER JOIN user_roles ur ON r.id = ur.role_id
+                       WHERE ur.user_id = ? LIMIT 1""",
+                    (user["id"],)
+                ).fetchone()
+                if not role_row or role_row["is_system"] != 1:
+                    self.redirect("/chat_assistant")
+                    return
         
         # 获取用户的菜单权限
         menus = []

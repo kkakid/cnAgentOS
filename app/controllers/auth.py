@@ -1,51 +1,84 @@
-# 认证相关的controller(登录、注册、退出、)
-
-# 通过Handler 展示 mvc 中controller层如何接收表单，检验输入，调用model层，再渲染view层或跳转
-# 登录态 用secure cookie 保存username
-
 import tornado.web
-
 from app.controllers.base import BaseHandler
 from app.models.user import UserRepository
+from app.models.db import get_connection
+
 
 class LoginHandler(BaseHandler):
-    # /auth/login
-    # get : 渲染登录页
-    # post:校验用户名和密码，通过后写入secure cookie 并跳转到目标页
     def get(self):
-        # 渲染登录页，并传入 next 参数
         next_url = self.get_argument("next", "/")
-        self.render("login.html" , title = "登录" , error=None, next_url=next_url)
+        self.render("login.html", title="登录", error=None, next_url=next_url)
 
     def post(self):
-        username = self.get_body_argument("username","" or "").strip()
-        password = self.get_body_argument("password","")
-        if not username or not password :
+        username = self.get_body_argument("username", "").strip()
+        password = self.get_body_argument("password", "")
+        if not username or not password:
             self.set_status(400)
-            # return self.write(f"""
-            #        <h3>登录</h3>
-            #        用户名不能为空，输入为无效数据
-            #        <form method="post" action="/auth/login">
-            #        {self.xsrf_form_html()}
-            #        <input name="username">
-            #        <input name = "password>
-            #        <button type = "submit">登录</button>
-                   
-            #        </form>
-            #        """)
-            return self.render("login.html" , title = "登录" , error="用户名不能为空，输入为无效数据")
-        if not UserRepository.vertify_user(username , password):
+            return self.render("login.html", title="登录",
+                             error="用户名不能为空，输入为无效数据",
+                             next_url=self.get_argument("next", "/"))
+        if not UserRepository.vertify_user(username, password):
             self.set_status(401)
-            return self.render("login.html" , title = "登录" , error="用户名或密码错误")
-        
-        # 登录成功逻辑
-        self.set_secure_cookie("username",username)
-        
-        # 获取 next_url 并跳转
+            return self.render("login.html", title="登录",
+                             error="用户名或密码错误",
+                             next_url=self.get_argument("next", "/"))
+
+        self.set_secure_cookie("username", username)
+
         next_url = self.get_argument("next", "/")
+        if next_url == "/" or next_url == "":
+            next_url = self._get_home_for_user(username)
         self.redirect(next_url)
-        
+
+    def _get_home_for_user(self, username):
+        with get_connection() as conn:
+            row = conn.execute(
+                """SELECT r.is_system, r.name FROM roles r
+                   INNER JOIN user_roles ur ON r.id = ur.role_id
+                   INNER JOIN users u ON u.id = ur.user_id
+                   WHERE u.username = ? LIMIT 1""",
+                (username,)
+            ).fetchone()
+            if row and row["is_system"] == 1:
+                return "/"
+            return "/chat_assistant"
+
+
+class RegisterHandler(BaseHandler):
+    def get(self):
+        self.render("register.html", error=None)
+
+    def post(self):
+        username = self.get_body_argument("username", "").strip()
+        password = self.get_body_argument("password", "").strip()
+        password2 = self.get_body_argument("password2", "").strip()
+
+        if not username or not password:
+            return self.render("register.html", error="用户名和密码不能为空")
+        if len(username) < 2:
+            return self.render("register.html", error="用户名至少2个字符")
+        if len(password) < 6:
+            return self.render("register.html", error="密码至少6个字符")
+        if password != password2:
+            return self.render("register.html", error="两次输入的密码不一致")
+
+        success = UserRepository.create_user(username, password)
+        if not success:
+            return self.render("register.html", error="用户名已存在，请换一个")
+
+        # Assign "普通用户" role
+        with get_connection() as conn:
+            user = conn.execute("SELECT id FROM users WHERE username=?", (username,)).fetchone()
+            role = conn.execute("SELECT id FROM roles WHERE name='普通用户'").fetchone()
+            if user and role:
+                conn.execute("INSERT OR IGNORE INTO user_roles (user_id, role_id) VALUES (?, ?)",
+                           (user["id"], role["id"]))
+
+        self.set_secure_cookie("username", username)
+        self.redirect("/chat_assistant")
+
+
 class LogoutHandler(BaseHandler):
     def post(self):
         self.clear_cookie("username")
-        self.redirect("/auth/login")     
+        self.redirect("/auth/login")

@@ -16,15 +16,16 @@ logging.basicConfig(
 
 #from app.controllers.base import BaseHandler
 # 引入 auth controller层
-from app.controllers.auth import LoginHandler,LogoutHandler
+from app.controllers.auth import LoginHandler, LogoutHandler, RegisterHandler
 from app.controllers.home import IndexHandler, DashboardHandler
 from app.controllers.user import UserPageHandler, UserApiHandler, UserRoleApiHandler
 from app.controllers.role import RolePageHandler, RoleApiHandler, RoleFunctionApiHandler
 from app.controllers.function import FunctionPageHandler, FunctionApiHandler
 from app.controllers.model_engine import ModelPageHandler, ModelApiHandler, ModelSystemHandler, ModelToggleHandler, ModelTokenStatsHandler, ModelChatTestHandler
-from app.controllers.observation import ObservationPageHandler, ObservationApiHandler, ObservationToggleHandler, CollectPageHandler, CollectApiHandler, DataWarehousePageHandler, DataWarehouseApiHandler
+from app.controllers.observation import ObservationPageHandler, ObservationApiHandler, ObservationToggleHandler, CollectPageHandler, CollectApiHandler, DataWarehousePageHandler, DataWarehouseApiHandler, DeepCollectApiHandler
 from app.controllers.api_config import ApiConfigPageHandler, ApiConfigApiHandler, ApiConfigToggleHandler
 from app.controllers.digital_employee import DigitalEmployeePageHandler, DigitalEmployeeApiHandler, DigitalEmployeeToggleHandler, EmployeeChatPageHandler, EmployeeChatApiHandler
+from app.controllers.chat_assistant import ChatAssistantPageHandler, ChatAssistantApiHandler, ConversationApiHandler, MessageApiHandler
 # 引入db - model层
 from app.models.db import init_db
 
@@ -83,8 +84,9 @@ def make_app():
     return tornado.web.Application([
         (r"/" , IndexHandler),
         (r"/dashboard" , DashboardHandler),
-        (r"/auth/login" , LoginHandler),
-        (r"/auth/logout" , LogoutHandler),
+        (r"/auth/login", LoginHandler),
+        (r"/auth/logout", LogoutHandler),
+        (r"/auth/register", RegisterHandler),
         (r"/users", UserPageHandler),
         (r"/api/users", UserApiHandler),
         (r"/api/user_roles", UserRoleApiHandler),
@@ -106,6 +108,7 @@ def make_app():
         (r"/api/collect", CollectApiHandler),
         (r"/data_warehouse", DataWarehousePageHandler),
         (r"/api/data_warehouse", DataWarehouseApiHandler),
+        (r"/api/deep_collect", DeepCollectApiHandler),
         (r"/api_configs", ApiConfigPageHandler),
         (r"/api/api_configs", ApiConfigApiHandler),
         (r"/api/api_config_toggle", ApiConfigToggleHandler),
@@ -114,6 +117,10 @@ def make_app():
         (r"/api/digital_employee_toggle", DigitalEmployeeToggleHandler),
         (r"/employee_chat", EmployeeChatPageHandler),
         (r"/api/employee_chat", EmployeeChatApiHandler),
+        (r"/chat_assistant", ChatAssistantPageHandler),
+        (r"/api/chat_assistant", ChatAssistantApiHandler),
+        (r"/api/conversations", ConversationApiHandler),
+        (r"/api/messages", MessageApiHandler),
     ],
       **settings
     ) 

@@ -5,6 +5,7 @@ from app.controllers.base import BaseHandler
 from app.models.observation_source import ObservationSourceRepository
 from app.models.collected_data import CollectedDataRepository
 from app.models.collector import WebCollector
+from app.models.deep_collector import DeepCollector
 
 class ObservationPageHandler(BaseHandler):
     @tornado.web.authenticated
@@ -172,3 +173,54 @@ class DataWarehouseApiHandler(BaseHandler):
         else:
             CollectedDataRepository.batch_delete_data(data_ids)
         self.write({"code": 0, "msg": "删除成功"})
+
+
+class DeepCollectApiHandler(BaseHandler):
+    @tornado.web.authenticated
+    async def post(self):
+        ids_str = self.get_argument("ids", "")
+        if not ids_str:
+            self.set_status(400)
+            self.write({"code": 1, "msg": "请选择要深度采集的数据"})
+            return
+
+        data_ids = [int(s.strip()) for s in ids_str.split(",") if s.strip().isdigit()]
+        if not data_ids:
+            self.set_status(400)
+            self.write({"code": 1, "msg": "无效的数据ID"})
+            return
+
+        self.set_header("Content-Type", "text/event-stream")
+        self.set_header("Cache-Control", "no-cache")
+        self.set_header("Connection", "keep-alive")
+        self.set_header("X-Accel-Buffering", "no")
+
+        # Send initial connection event
+        self.write(f"data: {json.dumps({'type': 'connected', 'total': len(data_ids)}, ensure_ascii=False)}\n\n")
+        await self.flush()
+
+        client_closed = False
+
+        async def progress_callback(event):
+            nonlocal client_closed
+            if client_closed:
+                return
+            try:
+                self.write(f"data: {json.dumps(event, ensure_ascii=False)}\n\n")
+                await self.flush()
+            except tornado.iostream.StreamClosedError:
+                client_closed = True
+
+        try:
+            stats = await DeepCollector.deep_collect_batch(data_ids, progress_callback)
+            if not client_closed:
+                self.write(f"data: {json.dumps({'type': 'done', 'stats': stats}, ensure_ascii=False)}\n\n")
+                await self.flush()
+        except Exception as e:
+            logger.error(f"Deep collect error: {e}")
+            if not client_closed:
+                try:
+                    self.write(f"data: {json.dumps({'type': 'error', 'message': str(e)}, ensure_ascii=False)}\n\n")
+                    await self.flush()
+                except Exception:
+                    pass

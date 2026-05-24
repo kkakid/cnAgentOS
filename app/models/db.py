@@ -69,10 +69,16 @@ def init_db():
             """
         )
         
-        # 初始化超级管理员角色
-        role = conn.execute("SELECT id FROM roles WHERE name = '超级管理员'").fetchone()
-        if not role:
-            conn.execute("INSERT INTO roles (name, description, is_system) VALUES ('超级管理员', '系统默认超级管理员，拥有所有权限', 1)")
+        # 初始化角色
+        for role_name, role_desc, role_system in [
+            ('超级管理员', '系统默认超级管理员，拥有所有权限', 1),
+            ('普通用户', '前台注册用户，使用AI对话和数字员工功能', 0),
+            ('会员', '付费订阅会员，享有更多AI调用配额（预留）', 0),
+        ]:
+            existing = conn.execute("SELECT id FROM roles WHERE name = ?", (role_name,)).fetchone()
+            if not existing:
+                conn.execute("INSERT INTO roles (name, description, is_system) VALUES (?, ?, ?)",
+                           (role_name, role_desc, role_system))
             
         # 绑定admin用户到超级管理员角色
         role_row = conn.execute("SELECT id FROM roles WHERE name = '超级管理员'").fetchone()
@@ -156,6 +162,30 @@ def init_db():
                 publish_date TEXT,
                 collected_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime')),
                 extra_info TEXT
+            )
+            """
+        )
+        # 添加 deep_status 列（兼容已有数据库）
+        try:
+            conn.execute("ALTER TABLE collected_data ADD COLUMN deep_status INTEGER DEFAULT 0")
+        except:
+            pass
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS collected_data_detail (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                data_id INTEGER NOT NULL,
+                full_content TEXT,
+                keywords TEXT,
+                summary_ai TEXT,
+                entities_json TEXT,
+                images_json TEXT,
+                source_url TEXT,
+                crawl_status TEXT DEFAULT 'pending',
+                crawl_log TEXT,
+                collected_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime')),
+                FOREIGN KEY (data_id) REFERENCES collected_data(id) ON DELETE CASCADE
             )
             """
         )
@@ -328,3 +358,29 @@ def init_db():
                 1,
                 3,
             ))
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS conversations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                title TEXT DEFAULT '新对话',
+                model_id INTEGER,
+                created_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime')),
+                updated_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime'))
+            )
+            """
+        )
+
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                conversation_id INTEGER NOT NULL,
+                role TEXT NOT NULL DEFAULT 'user',
+                content TEXT,
+                created_at TEXT NOT NULL DEFAULT(datetime('now', 'localtime')),
+                FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
+            )
+            """
+        )
