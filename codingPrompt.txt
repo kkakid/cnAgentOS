@@ -1,0 +1,178 @@
+任务一：
+完成后端-管理侧功能模块的开发
+- 后台登录页：采用响应式、沉浸式、自适应设计模式，界面风格以企业化管理软件风格为主，简约专业（后台登录页为管理员admin专员：默认登录用户名为：admin/admin888）
+- 后台主页：预留页面，后期开发完所有模块后再实现，本次任务不动代码。
+- 用户管理：实现用户新增/删除/批量删除/修改/分页（20条）等功能。
+
+完成后台管理框架的前端界面开发
+- 通过layui开发后台经典管理界面，左侧为菜单/右侧为工作区。
+- 其他组件根据任务需求自行完善补充。
+
+任务二：
+继续后端-管理侧功能模块的开发
+- 功能管理：将菜单侧功能化，实现动态管理所有功能模块
+- 权限管理：
+- 角色管理：
+
+任务三：
+继续后端-管理侧功能模块的开发
+- 用户管理优化：需要增加角色设置，其中admin用户为默认系统用户，角色为超级管理员，该用户不能修改和删除，只能改密码。
+- 用户管理列表：增加列显示角色信息
+
+开发限制：
+- 遵循前置任务开发成果及要求完成功能模块的实现，保证开发的一致性。
+
+任务四：
+继续后端-管理侧功能模块的开发
+- 模型引擎：
+-- 实现以橱窗列表的页面风格，
+-- 实现动态新增/修改/删除模型服务，
+-- 支持可视化配置满足openai-api范式的模型接入及接口调用服务，
+-- 支持模型token统计（可视化），支持分页一行3列，6条数据为一列，由于设计到AI大模型，风格可以炫酷、高级感强，
+-- 支持对新增的模型进行对话测试功能，
+-- 支持设置模型为系统模式（如果为默认，则全局优先调用该模型）
+-- 模型响应支持SSE（流式响应）
+
+以下为模型服务代码示例：
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    api_key="YOUR_API_KEY",
+    base_url=""
+)
+
+response = client.chat.completions.create(
+    model="deepseek-v3",
+    messages=[{"role": "user", "content": "你好"}]
+)
+print(response.choices[0].message.content)
+```
+
+以下为APIkey:
+`apikey=sk-aigc-92d91ded89cec21ac749538ce43ca87377241ac7`
+
+任务五:
+继续后端-管理侧功能模块的开发
+- 瞭望管理:这是一个通过大模型+AI实现的智能数据采集模块，支持新增瞭望数据源管理和采集功能，以下为具体功能需求或要求:
+-- 瞭望数据源管理:该功能是一个动态可视化规则配置功能，支持新增/删除/修改采集源的规则，我这里给你提供一个采集源，你通过分析实现动态管理，如下:
+
+百度新闻采集源:
+1、采集入口URL:
+`https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&rsv_dl=ns_pc&word={关键字}`
+`https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&rsv_dl=ns_pc&word={关键字}&pn={分页步进，默认0=第一页，10=第二页，20=第三页......}`
+
+2、采集requestheader:
+```
+GET /s?ie=utf-8&bsst=1&rsv_dl=news_t_sk&tn=news&cl=2&medium=0&rtt=1&wd=%E5%B7%9D%E5%86%9C HTTP/1.1
+Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+Accept-Encoding: gzip, deflate, br, zstd
+Accept-Language: zh-CN,zh;q=0.9
+Cache-Control: no-cache
+Connection: keep-alive
+Cookie: PSTM=1758550489; BIDUPSID=4FDA2BA717791E7281595A7C798CB1B6; BAIDUID=5B55E33914AD9DB6F0C802A36905C372:FG=1; MCITY=-%3A; BDUSS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; BDUSS_BFESS=ERueGM5Q3p3VzJFYWYxakNzY0lYV1VsT1FEeHgwWEZ1TC1uekZJcTZFTXdDUHRwRVFBQUFBJCQAAAAAAAAAAAEAAAAB~tOUa2tha2lkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADB702kwe9NpO; H_PS_PSSID=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; BD_UPN=12314753; H_WISE_SIDS=63145_67721_67862_68736_69294_69372_69588_69613_69763_69799_69780_69844_69913_69905_69962_70007_70051_70092_70036_70117_70138_70143_70154_70236_70263_70242_70284_70321_70142_69917_70355_70426_70408_70448_70464_70476_70471_70479; BDORZ=B490B5EBF6F3CD402E515D22BCDA1598; BAIDUID_BFESS=5B55E33914AD9DB6F0C802A36905C372:FG=1; BA_HECTOR=0k042g042k8l8lahak84aha1a42ga11l12s9c29; ZFY=wW4HIieJra47DK8deFHGZkXIWevdLXMB9KfYI21FlwE:C; delPer=0; BD_CK_SAM=1; PSINO=6; BDRCVFR[feWj1Vr5u3D]=mk3SLVN4HKm; minjie_card=1; sugstore=1; SMARTINPUT=%5Bobject%20Object%5D; H_PS_645EC=55e2GZYZzB1Zn4i8MvD18cydJ74ii553FZhaYpZpGPKb6G7OiC724zcv%2FbY; baikeVisitId=152c6079-92f7-439c-a5f7-33e707ec1b5e; BDRCVFR[C0p6oIjvx-c]=mk3SLVN4HKm; arialoadData=false; BDSVRTM=785
+Host: www.baidu.com
+Pragma: no-cache
+Referer: https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&rsv_dl=ns_pc&word=%E5%B7%9D%E5%86%9C&pn=20
+Sec-Fetch-Dest: document
+Sec-Fetch-Mode: navigate
+Sec-Fetch-Site: same-origin
+Sec-Fetch-User: ?1
+Upgrade-Insecure-Requests: 1
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36
+sec-ch-ua: "Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "Windows"
+
+```
+根据以上采集源，你需要开发一套可动态接收参数的功能模块，以提供后续批量采集功能时调用。
+-- 瞭望采集：开发一个类似搜索引擎的界面，输入框下方提供采集源的动态选择功能（开关样式），该界面要求独立设计风格，不与layui风格同步，炫酷，好看，用户交互体验简单，另外在采集源的选择面板下，提供参数配置：一次有效采集数量和页数（与URL中的参数同步）
+-- 瞭望采集到的数据，保存到sqlite数据库中
+- 数据仓库：以列表显示通过瞭望采集到的数据，一页20条分页，功能：
+-- 删除、批量删除
+-- AI深度采集（后续单独任务完成）
+
+任务五-1：
+完善数据仓库模块中的功能：
+1、AI深度采集：通过技术手段对采集到的数据源进行深度解析，并获得详细的内容，并将详细内容保存到数据详细表中，同时与源数据进行关联。
+2、AI深度采集支持单条或多条数据采集，AI深度采集过程中需要有过程提示，要有采集日志提示，对结果有简单的统计分析。
+3、AI深度采集技术栈为：通过模型引擎中的默认大模型服务 + crawl4ai 来共同完成。
+4、AI深度采集完成后，需要在数据仓库列表中标注深度采集状态
+开发限制：
+- 遵循前置任务开发成果及要求完成功能模块的实现，保证开发的一致性。
+
+任务五-2:
+完善数据仓库模块中的功能:
+1、深度采集完成后，只有状态，没有查看采集后详细数据的入口或功能
+
+开发限制:
+- 遵循前置任务开发成果及要求完成功能模块的实现，保证开发的一致性。
+
+任务六:
+继续后端-管理侧功能模块的开发:
+开发限制:
+- 遵循前置任务开发成果及要求完成功能模块的实现，保证开发的一致性。
+任务六 - 1：
+将以下数据新增到数据库接口管理对应的表中：
+接口地址: https://api.52vmy.cn/api/music/wy/rand
+返回格式: JSON
+请求方式: GET
+请求示例: https://api.52vmy.cn/api/music/wy/rand
+默认QPS: 每2秒最多4次 携带Token可无限制
+
+接口地址: https://api.52vmy.cn/api/query/tian
+返回格式: JSON
+请求方式: GET
+请求示例: https://api.52vmy.cn/api/query/tian?city=北京市
+默认QPS: 每2秒最多4次 携带Token可无限制
+接口备注: 点击前往三日天气API
+
+接口响应数据示例:
+{
+  "code": 200,
+  "msg": "成功",
+  "data": {
+    "song": "悬溺",
+    "singer": "葛东琪",
+    "cover": "http://p1.music.126.net/CDhYcShQKH2VAMENuCxWWQ==/109951164166513349.jpg",
+    "Music": "http://music.163.com/song/media/outer/url?id=1397345903",
+    "id": 1397345903
+  }
+}
+
+
+任务六-2：
+发现问题，检查代码，修复问题：
+1、刷新系统，已经手动设置接口管理到接口服务（顶级菜单）的功能会自行跑到系统管理菜单下，猜测有固定代码写死的行为。
+
+
+任务七:
+继续后端-管理侧功能模块的开发:
+数字员工: 该模块是基于大模型服务+接口管理中的API服务完成一个综合业务管理功能, 主要目的是实现用户侧可以通过@xxx 调用后台数字员工中的相关服务, 如:
+
+@川小农: 请数字员工主要是通过模型引擎中的默认模型+提示词(prompt) 实现智能对话, 模型根据提示词及用户的问题, 响应(sse) 结果. "川小农" 是该数字员工的别名, 该名称需要动态管理和可配置, 后台配置后, 前台同步用新的别名才能与该数字员工进行对话。
+@天气: 该数字员工主要是通过接口管理中的API服务, 提供天气响应数据。
+@音乐: 该数字员工主要是通过接口管理中的API服务, 提供天气响应数据。
+
+在类别中, 需要标明数字员工的的分类(AI/普通), 需要有说明, 需要兼容两类员工的参数及配置。
+开发限制:
+- 遵循前置任务开发成果及要求完成功能模块的实现，保证开发的一致性。
+- 功能实现后，需要将对应的数字员工川小农、天气、音乐——新增到数据库表中
+
+任务七:
+继续后端-管理侧功能模块的开发:
+
+开发限制:
+- 遵循前置任务开发成果及要求完成功能模块的实现, 保证开发的一致性。
+
+任务八:
+继续前端-用户侧功能模块的开发:
+登录: 利用后端-登录模块, 实现前端用户登录, 与管理用户共用一套鉴权逻辑, 但是需要区分角色, 前端只有普通用户角色(预留会员角色[订阅模式], 本期不开发)
+注册: 允许用户注册成为普通用户。
+问数: 设计并实现类似豆包/chatgpt风格的能够与AI对话的界面, 左侧为任务历史记录, 右侧为对话工作区。
+-- 核心业务功能是: 通过调用后台模型引擎中的默认模型实现与AI对话功能, 默认AI对话需要意图识别哪些是普通问题, 哪些是需要通过与sqlite对话的问题（智能问数的核心是指通过AI大模型与数据库中的通过采集和深度采集的数据进行对话，如：最新一条数据是什么？答：（此时应该到数据库中通过SQL技术实现数据检索并响应结果），原理是AI大模型通过类似callfunction等方式实现功能）
+-- 通过@xxx 实现与后台数字员工对话的功能。
+-- 响应数据采用流式响应, 采用markdown渲染数据响应结果
+-- 界面中左侧需要实现模型服务切换（对应后台模型引擎中的模型服务）
+-- 界面中左侧需要记录历史对话的任务，点击可以查看和回放历史对话数据
+-- 界面中右侧需要采用chatgpt/豆包的对话风格，对话输入框需要支持普通输入+@数字员工输入。

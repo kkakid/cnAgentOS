@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>服务器管理 - 后台管理</title>
+<link rel="stylesheet" href="{{ static_url('dist/layui/css/layui.css') }}">
+</head>
+<body style="padding:20px;">
+<div class="layui-card">
+  <div class="layui-card-header">
+    聊天服务器管理
+    <button class="layui-btn layui-btn-xs" style="float:right;" onclick="openForm()">添加服务器</button>
+  </div>
+  <div class="layui-card-body">
+    <table id="serverTable" lay-filter="serverTable"></table>
+  </div>
+</div>
+<script type="text/html" id="serverBar">
+  <a class="layui-btn layui-btn-xs" lay-event="edit">编辑</a>
+  <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="check">健康检查</a>
+  <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+</script>
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+var xsrf = document.cookie.match(/_xsrf=([^;]+)/)?.[1]||'';
+layui.use(['table','layer','form'], function(){
+    var table = layui.table, layer = layui.layer;
+    table.render({
+        elem: '#serverTable', url: '/api/admin/im/servers', page: false,
+        cols: [[
+            {field: 'id', title: 'ID', width: 60},
+            {field: 'name', title: '名称'},
+            {field: 'host', title: '地址', width: 150},
+            {field: 'port', title: '端口', width: 80},
+            {field: 'priority', title: '优先级', width: 80},
+            {field: 'status', title: '状态', width: 80, templet: function(d){
+                var map = {online:'<span style="color:#5fb878">在线</span>', offline:'<span style="color:#999">离线</span>', maintenance:'<span style="color:#ffb800">维护中</span>'};
+                return map[d.status] || d.status;
+            }},
+            {field: 'max_connections', title: '最大连接', width: 90},
+            {field: 'created_at', title: '创建时间', width: 160},
+            {fixed: 'right', title: '操作', toolbar: '#serverBar', width: 200}
+        ]]
+    });
+    table.on('tool(serverTable)', function(obj){
+        if(obj.event === 'edit') openForm(obj.data);
+        else if(obj.event === 'del'){
+            layer.confirm('确定删除？', function(){
+                fetch('/api/admin/im/servers',{method:'DELETE',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams({id:obj.data.id}).toString()}).then(r=>r.json()).then(function(r){layer.msg(r.msg);table.reload('serverTable');});
+            });
+        } else if(obj.event === 'check'){
+            fetch('/api/admin/im/servers',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams({action:'health_check',host:obj.data.host,port:obj.data.port}).toString()}).then(r=>r.json()).then(function(r){layer.msg(r.msg);});
+        }
+    });
+});
+function openForm(data){
+    var isEdit = !!data;
+    var title = isEdit ? '编辑服务器' : '添加服务器';
+    var html = '<div style="padding:20px;">'
+        + '<div class="layui-form-item"><label class="layui-form-label">名称</label><div class="layui-input-block"><input id="svName" class="layui-input" value="'+(data?data.name:'')+'"></div></div>'
+        + '<div class="layui-form-item"><label class="layui-form-label">地址</label><div class="layui-input-block"><input id="svHost" class="layui-input" value="'+(data?data.host:'127.0.0.1')+'"></div></div>'
+        + '<div class="layui-form-item"><label class="layui-form-label">端口</label><div class="layui-input-block"><input id="svPort" class="layui-input" type="number" value="'+(data?data.port:10086)+'"></div></div>'
+        + '<div class="layui-form-item"><label class="layui-form-label">优先级</label><div class="layui-input-block"><input id="svPri" class="layui-input" type="number" value="'+(data?data.priority:0)+'"></div></div>'
+        + '<div class="layui-form-item"><div class="layui-input-block"><button class="layui-btn" onclick="saveServer('+(isEdit?data.id:'null')+')">保存</button></div></div>'
+        + '</div>';
+    layui.layer.open({title:title, content:html, area:'500px'});
+}
+function saveServer(id){
+    var body = {name:document.getElementById('svName').value, host:document.getElementById('svHost').value, port:document.getElementById('svPort').value, priority:document.getElementById('svPri').value};
+    if(id) body.id = id;
+    fetch('/api/admin/im/servers',{method:id?'PUT':'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams(body).toString()}).then(r=>r.json()).then(function(r){layui.layer.msg(r.msg);layui.table.reload('serverTable');layui.layer.closeAll();});
+}
+</script>
+</body>
+</html>

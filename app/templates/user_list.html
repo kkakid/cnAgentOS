@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>用户管理</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body { padding: 20px; background-color: #f2f2f2; }
+        .layui-card { margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="layui-card">
+    <div class="layui-card-header">
+        <i class="fas fa-users"></i> 用户管理
+    </div>
+    <div class="layui-card-body">
+        <!-- 头部工具栏 -->
+        <script type="text/html" id="toolbarDemo">
+            <div class="layui-btn-container">
+                <button class="layui-btn layui-btn-sm layui-btn-normal" lay-event="add">
+                    <i class="fas fa-plus"></i> 新增用户
+                </button>
+                <button class="layui-btn layui-btn-sm layui-btn-danger" lay-event="batchDelete">
+                    <i class="fas fa-trash-alt"></i> 批量删除
+                </button>
+            </div>
+        </script>
+
+        <!-- 数据表格 -->
+        <table class="layui-hide" id="userTable" lay-filter="userTableFilter"></table>
+
+        <!-- 行工具栏 -->
+        <script type="text/html" id="rowBarDemo">
+            {% raw '{{# if(d.username === "admin") { }}' %}
+                <span class="layui-badge layui-bg-gray">系统内置</span>
+                <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="editPwd"><i class="fas fa-key"></i> 改密</a>
+            {% raw '{{# } else { }}' %}
+                <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
+                <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+            {% raw '{{# } }}' %}
+        </script>
+    </div>
+</div>
+
+<!-- 新增/编辑用户的弹窗表单 (默认隐藏) -->
+<form class="layui-form" id="userForm" style="display:none; padding: 20px 30px 0 0;" lay-filter="userFormFilter">
+    <input type="hidden" name="id" id="userId">
+    <div class="layui-form-item">
+        <label class="layui-form-label">用户名</label>
+        <div class="layui-input-block">
+            <input type="text" name="username" required lay-verify="required" placeholder="请输入用户名" autocomplete="off" class="layui-input" id="usernameInput">
+        </div>
+    </div>
+    <div class="layui-form-item">
+        <label class="layui-form-label">密码</label>
+        <div class="layui-input-block">
+            <input type="password" name="password" id="userPassword" placeholder="请输入密码" autocomplete="off" class="layui-input">
+            <div class="layui-form-mid layui-word-aux" id="pwdTip">新增时必填；编辑时留空表示不修改密码。</div>
+        </div>
+    </div>
+    <div class="layui-form-item">
+        <label class="layui-form-label">角色</label>
+        <div class="layui-input-block">
+            <select name="role_ids" id="roleSelect" lay-search multiple>
+                <option value="">请选择角色（可多选）</option>
+                {% for role in roles %}
+                <option value="{{ role['id'] }}">{{ role['name'] }}</option>
+                {% end %}
+            </select>
+        </div>
+    </div>
+    <button lay-submit lay-filter="submitUser" id="submitBtn" style="display:none;">提交</button>
+</form>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+// 获取 XSRF Token
+function getCookie(name) {
+    var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
+    return r ? r[1] : undefined;
+}
+
+// 所有角色数据
+var allRoles = [
+    {% for role in roles %}
+    {id: {{ role['id'] }}, name: "{{ role['name'] }}"},
+    {% end %}
+];
+
+layui.use(['table', 'form', 'layer', 'jquery'], function(){
+    var table = layui.table;
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+    
+    // 配置全局 AJAX 请求携带 XSRF Token
+    $.ajaxSetup({
+        beforeSend: function(jqXHR, settings) {
+            var type = settings.type.toUpperCase();
+            if (type !== 'GET' && type !== 'HEAD' && type !== 'OPTIONS') {
+                jqXHR.setRequestHeader("X-XSRFToken", getCookie("_xsrf"));
+            }
+        }
+    });
+
+    // 渲染表格
+    table.render({
+        elem: '#userTable'
+        ,url: '/api/users'
+        ,toolbar: '#toolbarDemo'
+        ,defaultToolbar: ['filter', 'exports', 'print']
+        ,page: {
+            limit: 20, // 默认20条
+            limits: [20, 40, 60, 100]
+        }
+        ,cols: [[
+            {type: 'checkbox', fixed: 'left'}
+            ,{field: 'id', title: 'ID', width: 80, sort: true, fixed: 'left'}
+            ,{field: 'username', title: '用户名', width: 150}
+            ,{field: 'role_names', title: '角色', width: 200, templet: function(d){
+                if(!d.role_names || d.role_names === '无') return '<span style="color:#999;">无</span>';
+                var names = d.role_names.split(',');
+                var html = '';
+                for(var i=0; i<names.length; i++){
+                    html += '<span class="layui-badge layui-bg-blue" style="margin-right:5px;">'+names[i]+'</span>';
+                }
+                return html;
+            }}
+            ,{field: 'create_at', title: '创建时间', sort: true}
+            ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 150}
+        ]]
+    });
+
+    // 监听头工具栏事件
+    table.on('toolbar(userTableFilter)', function(obj){
+        var checkStatus = table.checkStatus(obj.config.id);
+        switch(obj.event){
+            case 'add':
+                openUserForm('新增用户');
+                break;
+            case 'batchDelete':
+                var data = checkStatus.data;
+                if(data.length === 0){
+                    layer.msg('请至少选择一行数据');
+                    return;
+                }
+                // 检查是否包含admin
+                var hasAdmin = false;
+                for(var i=0; i<data.length; i++){
+                    if(data[i].username === 'admin'){
+                        hasAdmin = true;
+                        break;
+                    }
+                }
+                if(hasAdmin){
+                    layer.msg('不能删除系统内置用户 admin');
+                    return;
+                }
+                layer.confirm('确定要删除选中的 ' + data.length + ' 个用户吗？', function(index){
+                    var ids = data.map(function(item){ return item.id; }).join(',');
+                    deleteUsers(ids, index);
+                });
+                break;
+        };
+    });
+
+    // 监听行工具事件
+    table.on('tool(userTableFilter)', function(obj){
+        var data = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定要删除用户 [' + data.username + '] 吗？', function(index){
+                deleteUsers(data.id, index);
+            });
+        } else if(obj.event === 'edit'){
+            openUserForm('编辑用户', data);
+        } else if(obj.event === 'editPwd'){
+            openPwdForm(data);
+        }
+    });
+
+    // 打开表单弹窗
+    function openUserForm(title, data) {
+        var isEdit = !!data;
+        // 表单初始化
+        $('#userForm')[0].reset();
+        form.render('select');
+        $('#userId').val('');
+        $('#usernameInput').removeAttr('disabled');
+        
+        if (isEdit) {
+            // 编辑模式：填充用户名，密码非必填
+            form.val('userFormFilter', {
+                "id": data.id,
+                "username": data.username
+            });
+            $('#userPassword').removeAttr('lay-verify');
+            $('#pwdTip').text('编辑时留空表示不修改密码。');
+            $('#usernameInput').attr('disabled', 'disabled');
+            
+            // 加载用户已有角色
+            $.get('/api/user_roles?user_id=' + data.id, function(res){
+                if(res.code === 0 && res.data.length > 0){
+                    form.val('userFormFilter', {"role_ids": res.data});
+                    form.render('select');
+                }
+            });
+        } else {
+            // 新增模式：密码必填
+            $('#userPassword').attr('lay-verify', 'required');
+            $('#pwdTip').text('新增时必填。');
+        }
+
+        layer.open({
+            type: 1,
+            title: title,
+            area: ['500px', '350px'],
+            content: $('#userForm'),
+            btn: ['确定', '取消'],
+            yes: function(index, layero){
+                // 触发表单提交
+                $('#submitBtn').click();
+            },
+            btn2: function(index, layero){
+                layer.close(index);
+            }
+        });
+    }
+
+    // 打开修改密码弹窗
+    function openPwdForm(data) {
+        var html = '<form class="layui-form" style="padding:20px;" lay-filter="pwdForm">'
+            + '<input type="hidden" name="id" value="'+data.id+'">'
+            + '<div class="layui-form-item">'
+            + '<label class="layui-form-label">新密码</label>'
+            + '<div class="layui-input-block">'
+            + '<input type="password" name="password" required lay-verify="required" placeholder="请输入新密码" class="layui-input">'
+            + '</div></div>'
+            + '</form>';
+        
+        layer.open({
+            type: 1,
+            title: '修改密码 - ' + data.username,
+            area: ['400px', '200px'],
+            content: html,
+            btn: ['确定', '取消'],
+            yes: function(index, layero){
+                var pwdVal = layero.find('input[name="password"]').val();
+                if(!pwdVal){
+                    layer.msg('密码不能为空');
+                    return;
+                }
+                $.ajax({
+                    url: '/api/users',
+                    type: 'PUT',
+                    data: {id: data.id, username: 'admin', password: pwdVal, role_ids: ''},
+                    success: function(res){
+                        if(res.code === 0){
+                            layer.msg(res.msg, {icon: 1});
+                            layer.close(index);
+                        } else {
+                            layer.msg(res.msg, {icon: 2});
+                        }
+                    }
+                });
+            }
+        });
+    }
+
+    // 监听表单提交
+    form.on('submit(submitUser)', function(data){
+        var field = data.field;
+        var isEdit = !!field.id;
+        var type = isEdit ? 'PUT' : 'POST';
+        
+        $.ajax({
+            url: '/api/users',
+            type: type,
+            data: field,
+            success: function(res){
+                if(res.code === 0){
+                    layer.closeAll('page');
+                    layer.msg(res.msg, {icon: 1});
+                    table.reload('userTable');
+                } else {
+                    layer.msg(res.msg, {icon: 2});
+                }
+            },
+            error: function(){
+                layer.msg('网络错误', {icon: 2});
+            }
+        });
+        return false; // 阻止表单跳转
+    });
+
+    // 执行删除请求
+    function deleteUsers(ids, index) {
+        $.ajax({
+            url: '/api/users',
+            type: 'DELETE',
+            data: {ids: ids},
+            success: function(res){
+                if(res.code === 0){
+                    layer.msg(res.msg, {icon: 1});
+                    table.reload('userTable');
+                } else {
+                    layer.msg(res.msg, {icon: 2});
+                }
+                layer.close(index);
+            },
+            error: function(){
+                layer.msg('网络错误', {icon: 2});
+            }
+        });
+    }
+});
+</script>
+</body>
+</html>
