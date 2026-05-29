@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>接口服务管理</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body { padding: 20px; background-color: #f2f2f2; }
+        .layui-card { margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="layui-card">
+    <div class="layui-card-header">
+        <i class="fas fa-plug"></i> 接口服务管理
+    </div>
+    <div class="layui-card-body">
+        <table class="layui-hide" id="configTable" lay-filter="configTableFilter"></table>
+
+        <script type="text/html" id="toolbarDemo">
+            <div class="layui-btn-container">
+                <button class="layui-btn layui-btn-sm layui-btn-normal" lay-event="add">
+                    <i class="fas fa-plus"></i> 新增接口
+                </button>
+            </div>
+        </script>
+
+        <script type="text/html" id="rowBarDemo">
+            {% raw '{{# if(d.is_enabled === 1) { }}' %}
+                <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
+                <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="toggle"><i class="fas fa-eye-slash"></i> 禁用</a>
+            {% raw '{{# } else { }}' %}
+                <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="toggle"><i class="fas fa-eye"></i> 启用</a>
+            {% raw '{{# } }}' %}
+            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+        </script>
+    </div>
+</div>
+
+<form class="layui-form" id="configForm" style="display:none; padding:15px 20px 0 0; max-height:500px; overflow-y:auto;" lay-filter="configFormFilter">
+    <input type="hidden" name="id" id="configId">
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">接口名称</label>
+        <div class="layui-input-block">
+            <input type="text" name="name" required lay-verify="required" placeholder="如: 随机音乐" class="layui-input">
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">接口地址</label>
+        <div class="layui-input-block">
+            <input type="text" name="url" required lay-verify="required" placeholder="如: https://api.52vmy.cn/api/music/wy/rand" class="layui-input">
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">返回格式</label>
+        <div class="layui-input-block">
+            <select name="response_format">
+                <option value="JSON" selected>JSON</option>
+                <option value="XML">XML</option>
+                <option value="HTML">HTML</option>
+                <option value="TEXT">TEXT</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">请求方式</label>
+        <div class="layui-input-block">
+            <select name="request_method">
+                <option value="GET" selected>GET</option>
+                <option value="POST">POST</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">请求示例</label>
+        <div class="layui-input-block">
+            <input type="text" name="request_example" placeholder="如: https://api.52vmy.cn/api/music/wy/rand" class="layui-input">
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">QPS 限制</label>
+        <div class="layui-input-block">
+            <input type="text" name="qps_description" placeholder="如: 每2秒最多4次 携带Token可无限制" class="layui-input">
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">备注</label>
+        <div class="layui-input-block">
+            <input type="text" name="remark" placeholder="如: 点击前往三日天气API" class="layui-input">
+        </div>
+    </div>
+
+    <div class="layui-form-item layui-form-text">
+        <label class="layui-form-label">响应示例</label>
+        <div class="layui-input-block">
+            <textarea name="response_example" placeholder='{"code":200,"msg":"成功","data":{}}' class="layui-textarea" rows="5"></textarea>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">排序</label>
+        <div class="layui-input-block">
+            <input type="number" name="sort_order" value="0" class="layui-input" style="width:100px;">
+        </div>
+    </div>
+    <button lay-submit lay-filter="submitConfig" id="submitBtn" style="display:none;"></button>
+</form>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+function getCookie(name) {
+    var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
+    return r ? r[1] : undefined;
+}
+
+layui.use(['table', 'form', 'layer', 'jquery'], function(){
+    var table = layui.table;
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+
+    $.ajaxSetup({
+        beforeSend: function(jqXHR, settings) {
+            var type = settings.type.toUpperCase();
+            if (type !== 'GET' && type !== 'HEAD' && type !== 'OPTIONS') {
+                jqXHR.setRequestHeader("X-XSRFToken", getCookie("_xsrf"));
+            }
+        }
+    });
+
+    table.render({
+        elem: '#configTable'
+        ,url: '/api/api_configs'
+        ,toolbar: '#toolbarDemo'
+        ,page: true
+        ,cols: [[
+            {field: 'id', title: 'ID', width: 60}
+            ,{field: 'name', title: '接口名称', width: 120}
+            ,{field: 'url', title: '接口地址', templet: function(d){ return d.url ? d.url.substring(0, 50) + (d.url.length > 50 ? '...' : '') : ''; }}
+            ,{field: 'request_method', title: '请求方式', width: 80}
+            ,{field: 'response_format', title: '格式', width: 80}
+            ,{field: 'qps_description', title: 'QPS限制', width: 150}
+            ,{field: 'is_enabled', title: '状态', width: 80, templet: function(d){
+                return d.is_enabled === 1 ? '<span class="layui-badge layui-bg-green">启用</span>' : '<span class="layui-badge layui-bg-gray">禁用</span>';
+            }}
+            ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 180}
+        ]]
+    });
+
+    table.on('toolbar(configTableFilter)', function(obj){
+        if(obj.event === 'add'){
+            openConfigForm('新增接口');
+        }
+    });
+
+    table.on('tool(configTableFilter)', function(obj){
+        var data = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定要删除接口 [' + data.name + '] 吗？', function(index){
+                $.ajax({
+                    url: '/api/api_configs', type: 'DELETE', data: {id: data.id},
+                    success: function(res){
+                        if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('configTable'); }
+                        layer.close(index);
+                    }
+                });
+            });
+        } else if(obj.event === 'edit'){
+            openConfigForm('编辑接口', data);
+        } else if(obj.event === 'toggle'){
+            $.ajax({
+                url: '/api/api_config_toggle', type: 'POST', data: {id: data.id},
+                success: function(res){
+                    if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('configTable'); }
+                }
+            });
+        }
+    });
+
+    function openConfigForm(title, data) {
+        var isEdit = !!data;
+        $('#configForm')[0].reset();
+        $('#configId').val('');
+
+        if(isEdit){
+            form.val('configFormFilter', {
+                "id": data.id, "name": data.name, "url": data.url,
+                "response_format": data.response_format, "request_method": data.request_method,
+                "request_example": data.request_example, "qps_description": data.qps_description,
+                "remark": data.remark, "response_example": data.response_example, "sort_order": data.sort_order
+            });
+        }
+        form.render('select');
+        layer.open({
+            type: 1, title: title, area: ['600px', '550px'], content: $('#configForm'),
+            btn: ['确定', '取消'],
+            yes: function(index){ $('#submitBtn').click(); },
+            btn2: function(index){ layer.close(index); }
+        });
+    }
+
+    form.on('submit(submitConfig)', function(data){
+        var field = data.field;
+        var type = field.id ? 'PUT' : 'POST';
+        $.ajax({
+            url: '/api/api_configs', type: type, data: field,
+            success: function(res){
+                if(res.code === 0){ layer.closeAll('page'); layer.msg(res.msg, {icon:1}); table.reload('configTable'); }
+                else { layer.msg(res.msg, {icon:2}); }
+            }
+        });
+        return false;
+    });
+});
+</script>
+</body>
+</html>

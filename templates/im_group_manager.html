@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>群管理 - 后台管理</title>
+<link rel="stylesheet" href="{{ static_url('dist/layui/css/layui.css') }}">
+</head>
+<body style="padding:20px;">
+<div class="layui-card">
+  <div class="layui-card-header">群聊管理</div>
+  <div class="layui-card-body">
+    <table id="groupTable" lay-filter="groupTable"></table>
+  </div>
+</div>
+<script type="text/html" id="groupBar">
+  <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="members">查看成员</a>
+  <a class="layui-btn layui-btn-xs" lay-event="announce">发布公告</a>
+  <a class="layui-btn layui-btn-xs layui-btn-warm ban-btn" lay-event="ban">封禁</a>
+  <a class="layui-btn layui-btn-xs layui-btn-normal unban-btn" style="display:none" lay-event="unban">解封</a>
+  <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="dissolve">解散</a>
+</script>
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+// Show/hide ban/unban buttons based on row status
+layui.use(['table','layer'], function(){
+    var table = layui.table, layer = layui.layer;
+    table.render({
+        elem: '#groupTable', url: '/api/admin/im/groups', page: true,
+        cols: [[
+            {field: 'id', title: 'ID', width: 60},
+            {field: 'name', title: '群名称'},
+            {field: 'type', title: '类型', width: 80},
+            {field: 'creator_name', title: '创建者', width: 100},
+            {field: 'member_count', title: '成员数', width: 80},
+            {field: 'status', title: '状态', width: 80, templet: function(d){
+                var map = {active:'<span style="color:#5fb878">正常</span>', banned:'<span style="color:#ff5722">已封禁</span>', dissolved:'<span style="color:#999">已解散</span>'};
+                return map[d.status] || d.status;
+            }},
+            {field: 'created_at', title: '创建时间', width: 160},
+            {fixed: 'right', title: '操作', toolbar: '#groupBar', width: 260}
+        ]],
+        done: function(res, curr, count){
+            // Show/hide ban/unban button after render
+            $('.ban-btn').each(function(){
+                var tr = $(this).closest('tr');
+                var status = tr.find('[data-field="status"]').text().trim();
+                if (status.indexOf('正常') === -1) $(this).hide();
+                else $(this).show();
+            });
+            $('.unban-btn').each(function(){
+                var tr = $(this).closest('tr');
+                var status = tr.find('[data-field="status"]').text().trim();
+                if (status.indexOf('已封禁') !== -1) $(this).show();
+                else $(this).hide();
+            });
+        }
+    });
+    table.on('tool(groupTable)', function(obj){
+        var data = obj.data;
+        if(obj.event === 'members'){
+            fetch('/api/admin/im/groups?action=members&id=' + data.id).then(r=>r.json()).then(function(res){
+                var html = '<table class="layui-table"><tr><th>用户</th><th>角色</th><th>加入时间</th></tr>';
+                (res.data||[]).forEach(function(m){ html += '<tr><td>'+m.username+'</td><td>'+m.role+'</td><td>'+m.joined_at+'</td></tr>'; });
+                html += '</table>';
+                layer.open({title:'群成员 - '+data.name, content: html, area: ['500px','400px']});
+            });
+        } else if(obj.event === 'announce'){
+            layer.prompt({title:'发布群公告', formType:2}, function(text, idx){
+                fetch('/api/admin/im/groups', {
+                    method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':document.cookie.match(/_xsrf=([^;]+)/)?.[1]||''},
+                    body: new URLSearchParams({conversation_id: data.id, content: text}).toString()
+                }).then(r=>r.json()).then(function(r){ layer.msg(r.msg); layer.close(idx); });
+            });
+        } else if(obj.event === 'ban' || obj.event === 'unban' || obj.event === 'dissolve'){
+            var action = obj.event;
+            fetch('/api/admin/im/groups', {
+                method:'PUT', headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':document.cookie.match(/_xsrf=([^;]+)/)?.[1]||''},
+                body: new URLSearchParams({id: data.id, action: action}).toString()
+            }).then(r=>r.json()).then(function(r){ layer.msg(r.msg); table.reload('groupTable'); });
+        }
+    });
+});
+</script>
+</body>
+</html>

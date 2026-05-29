@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能聊天 - AI 智能瞭望与智能问数系统</title>
+<link rel="stylesheet" href="{{ static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+<link rel="stylesheet" href="{{ static_url('dist/layui/css/layui.css') }}">
+<style>
+:root {
+  --bg: #0c0c1e;
+  --sidebar-bg: #111127;
+  --sidebar-hover: #1a1a3a;
+  --sidebar-active: rgba(72,149,239,0.15);
+  --border: rgba(255,255,255,0.06);
+  --text: #e0e0e0;
+  --text-dim: #6b7280;
+  --text-secondary: #8e8ea0;
+  --accent: #4895ef;
+  --accent2: #7c5cfc;
+  --green-msg: #95ec69;
+  --white: #fff;
+  --chat-bg: #0f0f28;
+  --input-bg: #181838;
+  --badge-bg: #ef4444;
+  --shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  height: 100vh;
+  display: flex;
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+/* ==================== LEFT SIDEBAR ==================== */
+.sidebar {
+  width: 300px;
+  flex-shrink: 0;
+  background: var(--sidebar-bg);
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+}
+.sidebar-header {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-avatar {
+  width: 40px; height: 40px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  color: #fff;
+  flex-shrink: 0;
+}
+.sidebar-user-info { flex: 1; min-width: 0; }
+.sidebar-user-name { font-size: 14px; font-weight: 600; }
+.sidebar-user-status { font-size: 11px; color: var(--text-dim); }
+.sidebar-actions { display: flex; gap: 8px; }
+.sidebar-actions button {
+  width: 32px; height: 32px;
+  border: none; border-radius: 6px;
+  background: rgba(255,255,255,0.06);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+.sidebar-actions button:hover {
+  background: rgba(255,255,255,0.12);
+  color: var(--text);
+}
+
+/* Search */
+.search-box {
+  padding: 12px 16px;
+  position: relative;
+}
+.search-box input {
+  width: 100%;
+  padding: 10px 14px 10px 36px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  outline: none;
+  transition: all 0.3s;
+}
+.search-box input:focus {
+  border-color: rgba(72,149,239,0.4);
+  background: rgba(255,255,255,0.08);
+}
+.search-box input::placeholder { color: var(--text-dim); }
+.search-box .search-icon {
+  position: absolute;
+  left: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-dim);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+/* Conversation list */
+.conv-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.conv-list::-webkit-scrollbar { width: 4px; }
+.conv-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
+
+.conv-item {
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.conv-item:hover { background: var(--sidebar-hover); }
+.conv-item.active { background: var(--sidebar-active); border-right: 3px solid var(--accent); }
+.conv-item.pinned { background: rgba(72,149,239,0.06); }
+
+.conv-avatar {
+  width: 44px; height: 44px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+  position: relative;
+}
+.conv-avatar.group { border-radius: 12px; }
+.conv-avatar .online-dot {
+  position: absolute;
+  bottom: 0; right: 0;
+  width: 10px; height: 10px;
+  background: #22c55e;
+  border: 2px solid var(--sidebar-bg);
+  border-radius: 50%;
+}
+.conv-info { flex: 1; min-width: 0; }
+.conv-name {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conv-preview {
+  font-size: 12px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conv-meta {
+  text-align: right;
+  flex-shrink: 0;
+}
+.conv-time {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+.conv-unread {
+  display: inline-block;
+  min-width: 20px;
+  height: 20px;
+  line-height: 20px;
+  background: var(--badge-bg);
+  color: #fff;
+  border-radius: 10px;
+  font-size: 11px;
+  text-align: center;
+  padding: 0 6px;
+}
+.conv-unread:empty { display: none; }
+
+/* Conversation empty state */
+.conv-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-dim);
+}
+.conv-empty i { font-size: 40px; margin-bottom: 12px; display: block; opacity: 0.3; }
+.conv-empty p { font-size: 13px; }
+
+/* Sidebar bottom tabs */
+.sidebar-tabs {
+  display: flex;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.sidebar-tabs .tab-btn {
+  flex: 1;
+  padding: 12px;
+  text-align: center;
+  border: none;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.sidebar-tabs .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+.sidebar-tabs .tab-btn.active { color: var(--accent); border-top: 2px solid var(--accent); }
+
+/* ==================== RIGHT CHAT AREA ==================== */
+.chat-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--chat-bg);
+}
+
+/* Chat top bar */
+.chat-topbar {
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--sidebar-bg);
+  flex-shrink: 0;
+}
+.chat-topbar .back-btn {
+  display: none;
+  width: 32px; height: 32px;
+  border: none; border-radius: 6px;
+  background: rgba(255,255,255,0.06);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 16px;
+  align-items: center;
+  justify-content: center;
+}
+.chat-topbar-title {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+}
+.chat-topbar-meta {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.chat-topbar-actions { display: flex; gap: 8px; }
+.chat-topbar-actions button {
+  width: 34px; height: 34px;
+  border: none; border-radius: 8px;
+  background: rgba(255,255,255,0.06);
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 15px;
+  transition: all 0.2s;
+}
+.chat-topbar-actions button:hover {
+  background: rgba(255,255,255,0.12);
+  color: var(--text);
+}
+
+/* Messages area */
+.messages-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(255,255,255,0.008) 2px,
+      rgba(255,255,255,0.008) 4px
+    );
+}
+.messages-area::-webkit-scrollbar { width: 5px; }
+.messages-area::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.06); border-radius: 3px; }
+
+/* Welcome / select placeholder */
+.chat-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-dim);
+}
+.chat-placeholder i { font-size: 64px; margin-bottom: 16px; opacity: 0.2; }
+.chat-placeholder h3 { font-size: 18px; margin-bottom: 8px; font-weight: 400; }
+.chat-placeholder p { font-size: 13px; }
+
+/* Date divider */
+.date-divider {
+  text-align: center;
+  margin: 16px 0;
+}
+.date-divider span {
+  font-size: 11px;
+  color: var(--text-dim);
+  background: rgba(255,255,255,0.04);
+  padding: 4px 12px;
+  border-radius: 10px;
+}
+
+/* System message */
+.msg-system {
+  text-align: center;
+  margin: 8px 0;
+}
+.msg-system span {
+  font-size: 12px;
+  color: var(--text-dim);
+  background: rgba(255,255,255,0.03);
+  padding: 4px 12px;
+  border-radius: 6px;
+}
+
+/* Message bubble */
+.msg-row {
+  display: flex;
+  margin-bottom: 16px;
+  gap: 10px;
+  max-width: 80%;
+  animation: msgFadeIn 0.3s ease;
+}
+@keyframes msgFadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.msg-row.self {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.msg-row.other {
+  margin-right: auto;
+}
+
+.msg-avatar-small {
+  width: 34px; height: 34px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  align-self: flex-start;
+  margin-top: 4px;
+}
+
+.msg-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.msg-row.self .msg-body { align-items: flex-end; }
+
+.msg-sender {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-bottom: 2px;
+  padding: 0 4px;
+}
+.msg-row.self .msg-sender { display: none; }
+
+.msg-bubble {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+  word-break: break-word;
+  position: relative;
+}
+.msg-row.other .msg-bubble {
+  background: #2a2a3e;
+  color: var(--text);
+  border-top-left-radius: 2px;
+}
+.msg-row.self .msg-bubble {
+  background: var(--green-msg);
+  color: #000;
+  border-top-right-radius: 2px;
+}
+
+.msg-bubble .msg-text { white-space: pre-wrap; }
+.msg-bubble .msg-image {
+  max-width: 240px;
+  max-height: 240px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: block;
+}
+.msg-bubble .msg-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(0,0,0,0.1);
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+}
+.msg-bubble .msg-file i { font-size: 18px; }
+
+.msg-time {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 4px;
+  padding: 0 4px;
+}
+
+/* Input area */
+.input-area {
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--sidebar-bg);
+  flex-shrink: 0;
+  position: relative;
+}
+.input-toolbar {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.input-toolbar button {
+  width: 30px; height: 30px;
+  border: none; border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 16px;
+  transition: all 0.2s;
+}
+.input-toolbar button:hover { color: var(--text); background: rgba(255,255,255,0.06); }
+.input-toolbar button.active { color: var(--accent); }
+
+.input-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.input-row textarea {
+  flex: 1;
+  padding: 10px 14px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  min-height: 42px;
+  max-height: 120px;
+  transition: border-color 0.3s;
+}
+.input-row textarea:focus {
+  border-color: rgba(72,149,239,0.4);
+}
+.input-row textarea::placeholder { color: var(--text-dim); }
+
+.send-btn {
+  width: 44px; height: 44px;
+  border: none; border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  color: #fff;
+  cursor: pointer;
+  font-size: 18px;
+  flex-shrink: 0;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.send-btn:hover { box-shadow: 0 4px 15px rgba(72,149,239,0.3); }
+.send-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Emoji panel */
+.emoji-panel {
+  display: none;
+  position: absolute;
+  bottom: 100%;
+  left: 20px;
+  width: 320px;
+  padding: 12px;
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+  z-index: 100;
+}
+.emoji-panel.show { display: block; }
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.emoji-grid::-webkit-scrollbar { width: 3px; }
+.emoji-grid::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 2px; }
+.emoji-item {
+  width: 100%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.15s;
+  user-select: none;
+}
+.emoji-item:hover { background: rgba(255,255,255,0.1); transform: scale(1.2); }
+
+/* File upload hidden input */
+#fileInput { display: none; }
+
+/* Toast */
+.toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.8);
+  color: #fff;
+  padding: 10px 24px;
+  border-radius: 8px;
+  font-size: 13px;
+  z-index: 9999;
+  pointer-events: none;
+  animation: toastIn 0.3s ease;
+}
+@keyframes toastIn {
+  from { opacity: 0; transform: translateX(-50%) translateY(-10px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .sidebar { width: 100%; }
+  .chat-area { display: none; }
+  .chat-area.mobile-show { display: flex; }
+  .chat-area.mobile-show ~ .sidebar { display: none; }
+  .chat-topbar .back-btn { display: flex; }
+}
+
+/* Loading spinner */
+.spinner {
+  display: inline-block;
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- ==================== LEFT SIDEBAR ==================== -->
+<div class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <div class="sidebar-avatar" id="sidebarAvatar">U</div>
+    <div class="sidebar-user-info">
+      <div class="sidebar-user-name" id="sidebarUserName">用户</div>
+      <div class="sidebar-user-status">在线</div>
+    </div>
+    <div class="sidebar-actions">
+      <button title="返回主菜单" onclick="window.location.href='/im'"><i class="fas fa-th-large"></i></button>
+    </div>
+  </div>
+
+  <div class="search-box">
+    <i class="fas fa-search search-icon"></i>
+    <input type="text" id="searchInput" placeholder="搜索会话..." oninput="filterConversations()">
+  </div>
+
+  <div class="conv-list" id="convList">
+    <div class="conv-empty">
+      <i class="fas fa-inbox"></i>
+      <p>加载中...</p>
+    </div>
+  </div>
+
+  <div class="sidebar-tabs">
+    <button class="tab-btn active" id="tabChat" onclick="switchTab('chat')">
+      <i class="fas fa-comment-dots"></i> 聊天
+    </button>
+    <button class="tab-btn" id="tabContacts" onclick="switchTab('contacts')">
+      <i class="fas fa-address-book"></i> 通讯录
+    </button>
+  </div>
+</div>
+
+<!-- ==================== RIGHT CHAT AREA ==================== -->
+<div class="chat-area" id="chatArea">
+  <div class="chat-topbar">
+    <button class="back-btn" onclick="closeChat()"><i class="fas fa-arrow-left"></i></button>
+    <div>
+      <div class="chat-topbar-title" id="chatTitle">选择会话开始聊天</div>
+      <div class="chat-topbar-meta" id="chatMeta"></div>
+    </div>
+    <div class="chat-topbar-actions">
+      <button title="会话信息"><i class="fas fa-info-circle"></i></button>
+    </div>
+  </div>
+
+  <div class="messages-area" id="messagesArea">
+    <div class="chat-placeholder" id="chatPlaceholder">
+      <i class="fas fa-comments"></i>
+      <h3>智能聊天</h3>
+      <p>选择一个会话开始即时通讯</p>
+    </div>
+  </div>
+
+  <div class="input-area" id="inputArea">
+    <!-- Emoji panel -->
+    <div class="emoji-panel" id="emojiPanel">
+      <div class="emoji-grid" id="emojiGrid"></div>
+    </div>
+
+    <div class="input-toolbar">
+      <button id="emojiBtn" title="表情" onclick="toggleEmoji()"><i class="far fa-smile"></i></button>
+      <button title="文件" onclick="document.getElementById('fileInput').click()"><i class="fas fa-paperclip"></i></button>
+      <input type="file" id="fileInput" onchange="uploadFile()" multiple>
+    </div>
+
+    <div class="input-row">
+      <textarea id="msgInput" rows="1" placeholder="输入消息..." onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+      <button class="send-btn" id="sendBtn" onclick="sendMessage()" disabled>
+        <i class="fas fa-paper-plane"></i>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==================== UTILITY FUNCTIONS ==================== */
+function getXsrfToken() {
+  var m = document.cookie.match(/_xsrf=([^;]+)/);
+  return m ? m[1] : '';
+}
+
+function escHtml(s) {
+  if (!s) return '';
+  var d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function formatTime(ts) {
+  if (!ts) return '';
+  var d = new Date(ts);
+  var now = new Date();
+  var h = d.getHours(), m = d.getMinutes();
+  var hh = h < 10 ? '0'+h : h, mm = m < 10 ? '0'+m : m;
+  if (d.toDateString() === now.toDateString()) {
+    return hh + ':' + mm;
+  }
+  var yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (d.toDateString() === yesterday.toDateString()) {
+    return '昨天 ' + hh + ':' + mm;
+  }
+  return (d.getMonth()+1) + '/' + d.getDate() + ' ' + hh + ':' + mm;
+}
+
+function getInitialChar(name) {
+  if (!name) return '?';
+  return name.charAt(0).toUpperCase();
+}
+
+function getAvatarColor(name) {
+  var colors = [
+    '#4895ef','#7c5cfc','#e85d75','#f59e0b','#10b981',
+    '#06b6d4','#8b5cf6','#ec4899','#f97316','#14b8a6'
+  ];
+  var hash = 0;
+  for (var i = 0; i < (name||'').length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length];
+}
+
+function showToast(msg) {
+  var t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 2000);
+}
+
+/* ==================== GLOBAL STATE ==================== */
+var currentConvId = null;
+var currentConvName = '';
+var currentConvType = 'private'; /* private | group */
+var conversationCache = [];
+var pollingTimer = null;
+var unreadTimer = null;
+var currentUserId = {{ current_user_id or 0 }};
+var currentUsername = "{{ current_username or '用户' }}";
+
+/* ==================== USER INIT ==================== */
+(function initUser() {
+  document.getElementById('sidebarUserName').textContent = currentUsername;
+  document.getElementById('sidebarAvatar').textContent = getInitialChar(currentUsername);
+  document.getElementById('sidebarAvatar').style.background = getAvatarColor(currentUsername);
+})();
+
+function getCookie(n) {
+  var r = document.cookie.match("\\b"+n+"=([^;]*)\\b");
+  return r ? r[1] : '';
+}
+
+/* ==================== CONVERSATION LIST ==================== */
+function loadConversations() {
+  var x = new XMLHttpRequest();
+  x.open('GET', '/api/im/conversations');
+  x.setRequestHeader('X-XSRFToken', getXsrfToken());
+  x.onload = function() {
+    try {
+      var r = JSON.parse(x.responseText);
+      if (r.code === 0) {
+        conversationCache = r.data || [];
+        renderConversations();
+      }
+    } catch(e) { console.error('loadConversations error:', e); }
+  };
+  x.onerror = function() {};
+  x.send();
+}
+
+function renderConversations(filter) {
+  var list = conversationCache;
+  if (filter) {
+    var kw = filter.toLowerCase();
+    list = list.filter(function(c) {
+      return (c.name || c.display_name || '').toLowerCase().indexOf(kw) !== -1;
+    });
+  }
+
+  var html = '';
+  if (list.length === 0) {
+    html = '<div class="conv-empty"><i class="fas fa-inbox"></i><p>' + (filter ? '无匹配会话' : '暂无会话') + '</p></div>';
+  }
+
+  for (var i = 0; i < list.length; i++) {
+    var c = list[i];
+    var name = c.name || c.display_name || ('会话' + c.id);
+    var lastMsg = c.last_message || '';
+    var time = c.last_time || c.updated_at || '';
+    var unread = c.unread_count || 0;
+    var isOnline = c.is_online;
+    var avatarColor = getAvatarColor(name);
+    var firstChar = getInitialChar(name);
+    var isGroup = c.type === 'group' || c.conversation_type === 'group';
+    var isActive = c.id === currentConvId;
+    var cls = 'conv-item' + (isActive ? ' active' : '') + (c.pinned ? ' pinned' : '');
+
+    html += '<div class="' + cls + '" data-conv-id="' + c.id + '" onclick="openConversation(\'' + c.id + '\', \'' + escHtml(name).replace(/'/g, "\\'") + '\', \'' + (isGroup ? 'group' : 'private') + '\')">';
+    html += '<div class="conv-avatar' + (isGroup ? ' group' : '') + '" style="background:' + avatarColor + '">' + firstChar;
+    if (isOnline) html += '<span class="online-dot"></span>';
+    html += '</div>';
+    html += '<div class="conv-info">';
+    html += '<div class="conv-name">' + escHtml(name) + '</div>';
+    html += '<div class="conv-preview">' + escHtml(lastMsg) + '</div>';
+    html += '</div>';
+    html += '<div class="conv-meta">';
+    html += '<div class="conv-time">' + formatTime(time) + '</div>';
+    if (unread > 0) {
+      html += '<span class="conv-unread">' + (unread > 99 ? '99+' : unread) + '</span>';
+    }
+    html += '</div>';
+    html += '</div>';
+  }
+
+  document.getElementById('convList').innerHTML = html;
+}
+
+function filterConversations() {
+  var val = document.getElementById('searchInput').value.trim();
+  renderConversations(val || null);
+}
+
+function openConversation(id, name, type) {
+  currentConvId = id;
+  currentConvName = name;
+  currentConvType = type || 'private';
+
+  // Clear unread badge for this conversation locally
+  var badge = document.querySelector('.conv-item[data-conv-id="' + id + '"] .conv-unread');
+  if (badge) badge.remove();
+
+  document.getElementById('chatTitle').textContent = name;
+  document.getElementById('chatMeta').textContent = '';
+  var placeholder = document.getElementById('chatPlaceholder');
+  if (placeholder) placeholder.style.display = 'none';
+  document.getElementById('sendBtn').disabled = false;
+
+  if (type === 'group') {
+    document.getElementById('chatMeta').textContent = '群聊';
+  }
+
+  // Mobile: show chat area
+  document.getElementById('chatArea').classList.add('mobile-show');
+
+  // Re-render to highlight active item
+  renderConversations();
+
+  // Load messages
+  loadMessages(id);
+}
+
+function closeChat() {
+  currentConvId = null;
+  document.getElementById('chatTitle').textContent = '选择会话开始聊天';
+  document.getElementById('chatMeta').textContent = '';
+  document.getElementById('sendBtn').disabled = true;
+  document.getElementById('messagesArea').innerHTML =
+    '<div class="chat-placeholder" id="chatPlaceholder"><i class="fas fa-comments"></i><h3>智能聊天</h3><p>选择一个会话开始即时通讯</p></div>';
+  document.getElementById('chatArea').classList.remove('mobile-show');
+  renderConversations();
+  stopPolling();
+}
+
+/* ==================== MESSAGES ==================== */
+function loadMessages(convId) {
+  var area = document.getElementById('messagesArea');
+  area.innerHTML = '<div style="text-align:center;padding:40px;color:var(--text-dim)"><div class="spinner"></div> 加载消息...</div>';
+
+  var x = new XMLHttpRequest();
+  x.open('GET', '/api/im/messages?conversation_id=' + convId);
+  x.setRequestHeader('X-XSRFToken', getXsrfToken());
+  x.onload = function() {
+    try {
+      var r = JSON.parse(x.responseText);
+      if (r.code === 0) {
+        var msgs = r.data || [];
+        area.innerHTML = '';
+        if (msgs.length === 0) {
+          area.innerHTML = '<div class="chat-placeholder"><i class="fas fa-comment-dots"></i><h3>暂无消息</h3><p>发送一条消息开始对话吧</p></div>';
+        }
+
+        for (var i = 0; i < msgs.length; i++) {
+          var m = msgs[i];
+          appendMessage(m, i === 0);
+        }
+        area.scrollTop = area.scrollHeight;
+
+        // Start polling
+        startPolling(convId, msgs.length > 0 ? msgs[msgs.length - 1].id : 0);
+      } else {
+        area.innerHTML = '<div class="chat-placeholder"><i class="fas fa-exclamation-triangle"></i><h3>加载失败</h3><p>' + (r.msg || '未知错误') + '</p></div>';
+      }
+    } catch(e) {
+      console.error('loadMessages error:', e);
+      area.innerHTML = '<div class="chat-placeholder"><i class="fas fa-exclamation-triangle"></i><h3>加载出错</h3><p>请刷新页面重试</p></div>';
+    }
+  };
+  x.send();
+}
+
+function appendMessage(m, isFirst) {
+  var area = document.getElementById('messagesArea');
+  var sid = (m.sender_id !== undefined && m.sender_id !== null) ? m.sender_id : (m.user_id || '');
+  var isSelf = sid == currentUserId;
+  var msgType = m.msg_type || m.type || 'text';
+  var content = m.content || '';
+
+  // Check for date divider
+  if (!isFirst) {
+    var divEl = document.createElement('div');
+    divEl.className = 'date-divider';
+    divEl.innerHTML = '<span>' + formatTime(m.created_at || m.timestamp || '') + '</span>';
+    area.appendChild(divEl);
+  }
+
+  // System message
+  if (msgType === 'system') {
+    var sysEl = document.createElement('div');
+    sysEl.className = 'msg-system';
+    sysEl.innerHTML = '<span>' + escHtml(content) + '</span>';
+    area.appendChild(sysEl);
+    return;
+  }
+
+  var rowEl = document.createElement('div');
+  rowEl.className = 'msg-row ' + (isSelf ? 'self' : 'other');
+  rowEl.setAttribute('data-msg-id', m.id || '');
+
+  var senderName = m.sender_name || m.username || '';
+  var avatarChar = getInitialChar(senderName);
+  var avatarColor = getAvatarColor(senderName);
+
+  var bubbleClass = isSelf ? 'self' : 'other';
+
+  var html = '';
+  // Avatar for other
+  if (!isSelf) {
+    html += '<div class="msg-avatar-small" style="background:' + avatarColor + '">' + avatarChar + '</div>';
+  }
+
+  html += '<div class="msg-body">';
+  // Sender name for groups
+  if (currentConvType === 'group' && !isSelf) {
+    html += '<div class="msg-sender">' + escHtml(senderName) + '</div>';
+  }
+  html += '<div class="msg-bubble">';
+  if (msgType === 'image') {
+    html += '<img class="msg-image" src="' + escHtml(content) + '" alt="图片" onclick="window.open(this.src)">';
+  } else if (msgType === 'file') {
+    var fileName = m.file_name || content.split('/').pop() || '文件';
+    html += '<a class="msg-file" href="' + escHtml(content) + '" target="_blank"><i class="fas fa-file"></i>' + escHtml(fileName) + '</a>';
+  } else {
+    html += '<div class="msg-text">' + escHtml(content) + '</div>';
+  }
+  html += '</div>';
+  html += '<div class="msg-time">' + formatTime(m.created_at || m.timestamp || '') + '</div>';
+  // Voice read button
+  if (msgType === 'text' && content) {
+    html += '<button class="voice-read-btn" onclick="readMsg(this)" title="朗读" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:10px;padding:1px 4px;margin-top:2px;opacity:0.4"><i class="fas fa-volume-up"></i></button>';
+  }
+  html += '</div>';
+
+  // Avatar for self
+  if (isSelf) {
+    html += '<div class="msg-avatar-small" style="background:' + avatarColor + '">' + avatarChar + '</div>';
+  }
+
+  rowEl.innerHTML = html;
+  area.appendChild(rowEl);
+  // Auto-read new incoming messages when page not focused
+  if (!isSelf && !document.hasFocus() && window.CNAgentOS && window.CNAgentOS.voice && window.CNAgentOS.voice.getConfig().autoReadNewMessages) {
+    var txt = (content||'').replace(/<[^>]*>/g,'').trim();
+    if (txt) window.CNAgentOS.voice.speak(currentConvName + '发来消息: ' + txt.substring(0,200));
+  }
+}
+function readMsg(btn){
+  if (window.CNAgentOS && window.CNAgentOS.voice) {
+    var bubble = btn.closest('.msg-row');
+    var txt = bubble ? (bubble.querySelector('.msg-text')||bubble.querySelector('.msg-bubble')) : null;
+    var text = txt ? txt.textContent.trim() : '';
+    if (text) window.CNAgentOS.voice.speak(text);
+  }
+}
+
+/* ==================== SEND MESSAGE ==================== */
+function sendMessage() {
+  if (!currentConvId) { showToast('请先选择一个会话'); return; }
+  var input = document.getElementById('msgInput');
+  var msg = input.value.trim();
+  if (!msg) return;
+
+  input.value = '';
+  input.style.height = 'auto';
+
+  var x = new XMLHttpRequest();
+  x.open('POST', '/api/im/messages');
+  x.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+  x.setRequestHeader('X-XSRFToken', getXsrfToken());
+
+  var body = 'conversation_id=' + encodeURIComponent(currentConvId) +
+             '&msg_type=text' +
+             '&content=' + encodeURIComponent(msg);
+
+  x.onload = function() {
+    try {
+      var r = JSON.parse(x.responseText);
+      if (r.code === 0) {
+        // Append message locally
+        var msgObj = {
+          id: r.data && r.data.id ? r.data.id : Date.now(),
+          sender_id: currentUserId,
+          msg_type: 'text',
+          content: msg,
+          created_at: new Date().toISOString()
+        };
+        var area = document.getElementById('messagesArea');
+        if (area) {
+          var ph = area.querySelector('.chat-placeholder');
+          if (ph) ph.remove();
+          appendMessage(msgObj, false);
+          area.scrollTop = area.scrollHeight;
+        }
+        // Advance poll cursor so poll won't re-fetch this message
+        if (r.data && r.data.id) pollSinceId = r.data.id;
+        // Refresh conversation list for last message update
+        loadConversations();
+      } else {
+        showToast(r.msg || '发送失败');
+      }
+    } catch(e) {
+      showToast('发送失败');
+    }
+  };
+  x.onerror = function() { showToast('网络错误'); };
+  x.send(body);
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+/* ==================== POLLING ==================== */
+var pollSinceId = 0;  // global mutable since_id for polling
+
+function startPolling(convId, sinceId) {
+  stopPolling();
+  pollSinceId = sinceId || 0;
+  pollingTimer = setInterval(function() {
+    pollMessages(convId);
+  }, 2000);
+}
+
+function stopPolling() {
+  if (pollingTimer) { clearInterval(pollingTimer); pollingTimer = null; }
+  if (unreadTimer) { clearInterval(unreadTimer); unreadTimer = null; }
+  pollSinceId = 0;
+}
+
+function pollMessages(convId) {
+  var x = new XMLHttpRequest();
+  x.open('GET', '/api/im/messages/poll?conversation_id=' + convId + '&since_id=' + pollSinceId);
+  x.setRequestHeader('X-XSRFToken', getXsrfToken());
+  x.setRequestHeader('Cache-Control', 'no-cache');
+  x.onload = function() {
+    try {
+      var r = JSON.parse(x.responseText);
+      if (r.code === 0) {
+        var newMsgs = r.data || [];
+        if (newMsgs.length > 0) {
+          for (var i = 0; i < newMsgs.length; i++) {
+            appendMessage(newMsgs[i], false);
+          }
+          var area = document.getElementById('messagesArea');
+          if (area) area.scrollTop = area.scrollHeight;
+          pollSinceId = newMsgs[newMsgs.length - 1].id;
+        }
+      }
+    } catch(e) { console.error('pollMessages error:', e); }
+  };
+  x.send();
+}
+
+function pollUnreadCount() {
+  var x = new XMLHttpRequest();
+  x.open('GET', '/api/im/unread');
+  x.setRequestHeader('X-XSRFToken', getXsrfToken());
+  x.onload = function() {
+    try {
+      var r = JSON.parse(x.responseText);
+      if (r.code === 0) {
+        // Update document title with unread count
+        var total = r.data && r.data.count || 0;
+        document.title = (total > 0 ? '(' + total + ') ' : '') + '智能聊天 - AI 智能瞭望与智能问数系统';
+        // Refresh list to update badges
+        loadConversations();
+      }
+    } catch(e) {}
+  };
+  x.send();
+}
+
+/* ==================== EMOJI PICKER ==================== */
+var commonEmojis = [
+  '😀','😂','🤣','😊','😍','🤩','😎','😢',
+  '😡','👍','👎','👏','🙏','💪','🎉','🔥',
+  '❤️','💔','😅','🤔','🙄','😴','🤗','😱',
+  '🥰','😋','🤭','🫡','😤','🥺','🤯','😇',
+  '🌸','⭐','💯','✅','❌','🎵','📎','💬',
+  '☕','🍕','🎂','🚀','💡','📌','🏠','👋'
+];
+
+function buildEmojiPanel() {
+  var grid = document.getElementById('emojiGrid');
+  var html = '';
+  for (var i = 0; i < commonEmojis.length; i++) {
+    html += '<div class="emoji-item" onclick="insertEmoji(\'' + commonEmojis[i] + '\')">' + commonEmojis[i] + '</div>';
+  }
+  grid.innerHTML = html;
+}
+
+function toggleEmoji() {
+  var panel = document.getElementById('emojiPanel');
+  var btn = document.getElementById('emojiBtn');
+  panel.classList.toggle('show');
+  btn.classList.toggle('active');
+}
+
+function insertEmoji(emoji) {
+  var input = document.getElementById('msgInput');
+  var start = input.selectionStart;
+  var end = input.selectionEnd;
+  var text = input.value;
+  input.value = text.substring(0, start) + emoji + text.substring(end);
+  input.selectionStart = input.selectionEnd = start + emoji.length;
+  input.focus();
+  /* Keep emoji panel open for multiple selections */
+}
+
+/* Close emoji panel when clicking outside */
+document.addEventListener('click', function(e) {
+  var panel = document.getElementById('emojiPanel');
+  var btn = document.getElementById('emojiBtn');
+  if (panel && btn && !panel.contains(e.target) && e.target !== btn && !btn.contains(e.target)) {
+    panel.classList.remove('show');
+    btn.classList.remove('active');
+  }
+});
+
+/* ==================== FILE UPLOAD ==================== */
+function uploadFile() {
+  if (!currentConvId) {
+    showToast('请先选择一个会话');
+    document.getElementById('fileInput').value = '';
+    return;
+  }
+
+  var fileInput = document.getElementById('fileInput');
+  var file = fileInput.files[0];
+  if (!file) return;
+
+  var maxSize = 50 * 1024 * 1024; /* 50MB */
+  if (file.size > maxSize) {
+    showToast('文件大小不能超过50MB');
+    fileInput.value = '';
+    return;
+  }
+
+  var formData = new FormData();
+  formData.append('file', file);
+  formData.append('conversation_id', currentConvId);
+
+  var x = new XMLHttpRequest();
+  x.open('POST', '/api/im/files');
+  x.setRequestHeader('X-XSRFToken', getXsrfToken());
+  x.upload.onprogress = function(e) {
+    /* Could show progress bar */
+  };
+  x.onload = function() {
+    try {
+      var r = JSON.parse(x.responseText);
+      if (r.code === 0) {
+        var url = r.data.url || r.data.file_url || '';
+        var msgType = '';
+        var lowerName = file.name.toLowerCase();
+        if (/\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(lowerName)) {
+          msgType = 'image';
+        } else {
+          msgType = 'file';
+        }
+
+        // Send file message
+        var x2 = new XMLHttpRequest();
+        x2.open('POST', '/api/im/messages');
+        x2.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+        x2.setRequestHeader('X-XSRFToken', getXsrfToken());
+        var body2 = 'conversation_id=' + encodeURIComponent(currentConvId) +
+                    '&msg_type=' + msgType +
+                    '&content=' + encodeURIComponent(url) +
+                    '&file_name=' + encodeURIComponent(file.name);
+        x2.onload = function() {
+          try {
+            var r2 = JSON.parse(x2.responseText);
+            if (r2.code === 0) {
+              var msgObj = {
+                id: r2.data && r2.data.id ? r2.data.id : Date.now(),
+                sender_id: currentUserId,
+                msg_type: msgType,
+                content: url,
+                file_name: file.name,
+                created_at: new Date().toISOString()
+              };
+              appendMessage(msgObj, false);
+              var area = document.getElementById('messagesArea');
+              area.scrollTop = area.scrollHeight;
+              loadConversations();
+            } else {
+              showToast(r2.message || '文件发送失败');
+            }
+          } catch(e2) { showToast('文件发送失败'); }
+        };
+        x2.send(body2);
+      } else {
+        showToast(r.message || '文件上传失败');
+      }
+    } catch(e) { showToast('文件上传失败'); }
+    fileInput.value = '';
+  };
+  x.onerror = function() { showToast('网络错误'); fileInput.value = ''; };
+  x.send(formData);
+}
+
+/* ==================== TAB SWITCHING ==================== */
+function switchTab(tab) {
+  if (tab === 'contacts') {
+    window.location.href = '/im/contacts';
+  } else {
+    document.getElementById('tabChat').classList.add('active');
+    document.getElementById('tabContacts').classList.remove('active');
+  }
+}
+
+/* ==================== INITIALIZATION ==================== */
+(function init() {
+  buildEmojiPanel();
+
+  /* Auto-open conversation from URL param ?conv=ID */
+  var urlParams = new URLSearchParams(window.location.search);
+  var autoConvId = urlParams.get('conv');
+  if (autoConvId) {
+    var origLoad = loadConversations;
+    loadConversations = function() {
+      origLoad();
+      /* Try to find and open the conversation after list loads */
+      setTimeout(function() {
+        for (var i = 0; i < conversationCache.length; i++) {
+          if (String(conversationCache[i].id) === String(autoConvId)) {
+            var c = conversationCache[i];
+            var name = c.name || c.display_name || ('会话' + c.id);
+            var type = c.type || 'private';
+            openConversation(c.id, name, type);
+            break;
+          }
+        }
+      }, 300);
+      loadConversations = origLoad;
+    };
+  }
+  loadConversations();
+
+  /* Start unread count polling */
+  unreadTimer = setInterval(function() {
+    pollUnreadCount();
+  }, 10000);
+  pollUnreadCount();
+
+  /* Keyboard shortcut: Ctrl+N new conversation */
+  document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey && e.key === 'n') {
+      e.preventDefault();
+      closeChat();
+    }
+  });
+})();
+
+/* ==================== CLEANUP ON PAGE UNLOAD ==================== */
+window.addEventListener('beforeunload', function() {
+  stopPolling();
+});
+</script>
+
+<script src="{{ static_url('js/voice.js') }}"></script>
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<link rel="stylesheet" href="{{ static_url('css/im.css') }}">
+</body>
+</html>

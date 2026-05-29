@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>数据仓库</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body { padding: 20px; background-color: #f2f2f2; }
+        .layui-card { margin-bottom: 15px; }
+        .toolbar-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .ai-btn { background: linear-gradient(135deg, #7c5cfc, #4895ef) !important; border: none !important; color: #fff !important; }
+        .ai-btn:hover { opacity: 0.9; }
+        .deep-badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+        .deep-badge.pending { background: #f0f0f0; color: #999; }
+        .deep-badge.processing { background: #fff3e0; color: #f57c00; }
+        .deep-badge.done { background: #e8f5e9; color: #2e7d32; }
+        .deep-badge.failed { background: #ffebee; color: #c62828; }
+
+        /* Progress modal */
+        #deepProgressModal { display: none; padding: 0; }
+        .progress-container { padding: 20px; }
+        .progress-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .progress-title { font-size: 16px; font-weight: 600; }
+        .progress-stats { font-size: 13px; color: #666; }
+        .progress-bar-wrap { background: #e8e8e8; border-radius: 10px; height: 18px; margin-bottom: 12px; overflow: hidden; }
+        .progress-bar-fill { background: linear-gradient(90deg, #4895ef, #7c5cfc); height: 100%; width: 0%; border-radius: 10px; transition: width 0.3s; }
+        .log-area { background: #1a1a2e; color: #e0e0e0; font-family: 'Consolas','Courier New',monospace; font-size: 12px; padding: 12px; border-radius: 8px; max-height: 300px; overflow-y: auto; line-height: 1.8; }
+        .log-line { padding: 1px 0; }
+        .log-line.info { color: #4895ef; }
+        .log-line.success { color: #00c8b4; }
+        .log-line.error { color: #ef4444; }
+        .log-line.step { color: #ffc107; }
+        .stats-summary { display: flex; gap: 20px; justify-content: center; margin-top: 16px; }
+        .stat-item { text-align: center; }
+        .stat-num { font-size: 28px; font-weight: 700; }
+        .stat-num.success { color: #2e7d32; }
+        .stat-num.failed { color: #c62828; }
+        .stat-num.total { color: #4895ef; }
+        .stat-label { font-size: 12px; color: #999; }
+    </style>
+</head>
+<body>
+
+<div class="layui-card">
+    <div class="layui-card-header">
+        <i class="fas fa-database"></i> 数据仓库
+        <span style="color:#999;font-size:12px;margin-left:8px;">瞭望采集数据管理</span>
+    </div>
+    <div class="layui-card-body">
+        <div class="toolbar-wrap" style="margin-bottom:15px;">
+            <select id="sourceFilter" lay-filter="sourceFilter">
+                <option value="0">全部来源</option>
+                {% for s in sources %}
+                <option value="{{ s['id'] }}">{{ s['name'] }}</option>
+                {% end %}
+            </select>
+            <button class="layui-btn layui-btn-sm" id="deepCollectOneBtn" title="对选中的单条数据进行AI深度采集">
+                <i class="fas fa-microscope"></i> 单条深度采集
+            </button>
+            <button class="layui-btn layui-btn-sm ai-btn" id="aiDeepCollectBtn" title="对选中的多条数据进行批量AI深度采集">
+                <i class="fas fa-brain"></i> 批量AI深度采集
+            </button>
+            <button class="layui-btn layui-btn-sm layui-btn-danger" id="batchDeleteBtn">
+                <i class="fas fa-trash-alt"></i> 批量删除
+            </button>
+        </div>
+
+        <table class="layui-hide" id="dataTable" lay-filter="dataTableFilter"></table>
+
+        <script type="text/html" id="rowBarDemo">
+            <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="view"><i class="fas fa-eye"></i> 查看</a>
+            <a class="layui-btn layui-btn-xs" lay-event="deepCollect" style="background:#7c5cfc;color:#fff;"><i class="fas fa-microscope"></i> 深度采集</a>
+            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+        </script>
+    </div>
+</div>
+
+<!-- Deep Collect Progress Modal -->
+<div id="deepProgressModal">
+    <div class="progress-container">
+        <div class="progress-header">
+            <span class="progress-title"><i class="fas fa-brain"></i> AI深度采集进行中</span>
+            <span class="progress-stats" id="progressStats">准备中...</span>
+        </div>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progressBar"></div></div>
+        <div class="log-area" id="logArea">
+            <div class="log-line info">[系统] 正在启动AI深度采集引擎...</div>
+        </div>
+        <div class="stats-summary" id="statsSummary" style="display:none;">
+            <div class="stat-item"><div class="stat-num total" id="statTotal">0</div><div class="stat-label">总计</div></div>
+            <div class="stat-item"><div class="stat-num success" id="statSuccess">0</div><div class="stat-label">成功</div></div>
+            <div class="stat-item"><div class="stat-num failed" id="statFailed">0</div><div class="stat-label">失败</div></div>
+        </div>
+    </div>
+</div>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+function getCookie(name) {
+    var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
+    return r ? r[1] : undefined;
+}
+
+layui.use(['table', 'form', 'layer', 'jquery'], function(){
+    var table = layui.table;
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+
+    $.ajaxSetup({
+        beforeSend: function(jqXHR, settings) {
+            var type = settings.type.toUpperCase();
+            if (type !== 'GET' && type !== 'HEAD' && type !== 'OPTIONS') {
+                jqXHR.setRequestHeader("X-XSRFToken", getCookie("_xsrf"));
+            }
+        }
+    });
+
+    var currentSourceId = 0;
+    var deepCollecting = false;
+    var progressLayerIndex = null;
+
+    var tableIns = table.render({
+        elem: '#dataTable'
+        ,url: '/api/data_warehouse?page=1&limit=20'
+        ,page: { limit: 20, limits: [20, 40, 60, 100] }
+        ,cols: [[
+            {type: 'checkbox', fixed: 'left'}
+            ,{field: 'id', title: 'ID', width: 60, sort: true}
+            ,{field: 'deep_status', title: '深度采集', width: 100, templet: function(d){
+                var status = d.deep_status || 0;
+                if (status === 2) return '<span class="deep-badge done"><i class="fas fa-check-circle"></i> 已完成</span>';
+                if (status === 1) return '<span class="deep-badge processing"><i class="fas fa-spinner fa-pulse"></i> 采集中</span>';
+                if (status === 3) return '<span class="deep-badge failed"><i class="fas fa-times-circle"></i> 失败</span>';
+                return '<span class="deep-badge pending"><i class="fas fa-circle"></i> 未采集</span>';
+            }}
+            ,{field: 'title', title: '标题', width: 250}
+            ,{field: 'summary', title: '摘要'}
+            ,{field: 'source_name', title: '采集源', width: 100}
+            ,{field: 'publish_date', title: '发布日期', width: 120}
+            ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 210}
+        ]]
+    });
+
+    form.on('select(sourceFilter)', function(data){
+        currentSourceId = parseInt(data.value);
+        tableIns.reload({ url: '/api/data_warehouse?page=1&limit=20&source_id=' + currentSourceId });
+    });
+
+    // ====== Batch Delete ======
+    $('#batchDeleteBtn').click(function(){
+        var checkStatus = table.checkStatus('dataTable');
+        if (checkStatus.data.length === 0) { layer.msg('请至少勾选一行数据', {icon: 2}); return; }
+        layer.confirm('确定要删除选中的 <b>' + checkStatus.data.length + '</b> 条数据吗？', {
+            title: '批量删除确认', btn: ['确定删除', '取消']
+        }, function(index){
+            var ids = checkStatus.data.map(function(item){ return item.id; }).join(',');
+            $.ajax({
+                url: '/api/data_warehouse', type: 'DELETE', data: {ids: ids},
+                success: function(res){
+                    layer.msg(res.code === 0 ? '删除成功' : res.msg, {icon: res.code === 0 ? 1 : 2});
+                    tableIns.reload({ url: '/api/data_warehouse?page=1&limit=20&source_id=' + currentSourceId });
+                    layer.close(index);
+                }
+            });
+        });
+    });
+
+    // ====== Single Deep Collect ======
+    $('#deepCollectOneBtn').click(function(){
+        var checkStatus = table.checkStatus('dataTable');
+        if (checkStatus.data.length === 0) { layer.msg('请先勾选一条数据', {icon: 2}); return; }
+        if (checkStatus.data.length > 1) { layer.msg('单条深度采集只能选一条数据，请取消其他选择', {icon: 2}); return; }
+        var ids = checkStatus.data.map(function(item){ return item.id; }).join(',');
+        startDeepCollect(ids, checkStatus.data);
+    });
+
+    // ====== Batch Deep Collect ======
+    $('#aiDeepCollectBtn').click(function(){
+        var checkStatus = table.checkStatus('dataTable');
+        if (checkStatus.data.length === 0) { layer.msg('请至少勾选一条数据进行深度采集', {icon: 2}); return; }
+        layer.confirm('确定要对选中的 <b>' + checkStatus.data.length + '</b> 条数据进行AI深度采集吗？<br><br>'
+            + '<span style="color:#999;font-size:12px;">深度采集将通过大模型对每条数据进行内容分析和摘要提取，耗时较长。</span>', {
+            title: 'AI深度采集确认', btn: ['开始采集', '取消']
+        }, function(index){
+            layer.close(index);
+            var ids = checkStatus.data.map(function(item){ return item.id; }).join(',');
+            startDeepCollect(ids, checkStatus.data);
+        });
+    });
+
+    function startDeepCollect(ids, items) {
+        if (deepCollecting) { layer.msg('正在采集中，请等待当前任务完成', {icon: 2}); return; }
+        deepCollecting = true;
+
+        resetProgressUI(items.length);
+
+        // Open progress modal
+        progressLayerIndex = layer.open({
+            type: 1, title: 'AI深度采集中...', area: ['700px', '520px'],
+            content: $('#deepProgressModal'),
+            closeBtn: false,
+            shade: 0.6,
+            shadeClose: false,
+            btn: [],
+            cancel: function(){ deepCollecting = false; }
+        });
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/deep_collect');
+        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+        xhr.setRequestHeader('X-XSRFToken', getCookie('_xsrf'));
+        xhr.timeout = 600000;
+
+        var lastProcessed = 0;
+        var completedCount = 0;
+        var failedCount = 0;
+        var sseStarted = false;
+
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === 3 || xhr.readyState === 4) {
+                var newText = xhr.responseText.substring(lastProcessed);
+                lastProcessed = xhr.responseText.length;
+
+                var lines = newText.split('\n');
+                for (var i = 0; i < lines.length; i++) {
+                    var line = lines[i].trim();
+                    if (!line || line.indexOf('data: ') !== 0) continue;
+                    sseStarted = true;
+                    var dataStr = line.substring(6);
+                    try {
+                        var event = JSON.parse(dataStr);
+                        handleProgressEvent(event);
+                        if (event.type === 'item_done') {
+                            if (event.success) completedCount++;
+                            else failedCount++;
+                            updateStats(completedCount, failedCount, items.length);
+                        }
+                        if (event.type === 'summary' || event.type === 'done') {
+                            finishDeepCollect(event.stats || {completed: completedCount, failed: failedCount, total: items.length});
+                        }
+                        if (event.type === 'error') {
+                            addLog('error', '[错误] ' + event.message);
+                            finishDeepCollect({total: items.length, completed: completedCount, failed: failedCount});
+                        }
+                    } catch(e) {}
+                }
+            }
+        };
+
+        xhr.onload = function() {
+            if (!sseStarted) {
+                // Server returned a non-SSE response (likely an error)
+                var msg = '服务器返回了意外响应';
+                try {
+                    var errResp = JSON.parse(xhr.responseText);
+                    if (errResp.msg) msg = errResp.msg;
+                } catch(e) {}
+                addLog('error', '[错误] ' + msg);
+                finishDeepCollect({total: items.length, completed: 0, failed: items.length});
+            }
+        };
+
+        xhr.onerror = function() {
+            addLog('error', '[错误] 网络请求失败，请检查服务器连接');
+            finishDeepCollect({total: items.length, completed: 0, failed: items.length});
+        };
+
+        xhr.send('ids=' + encodeURIComponent(ids));
+    }
+
+    function resetProgressUI(total) {
+        $('#progressBar').css('width', '0%');
+        $('#progressStats').text('准备中...');
+        $('#logArea').html('<div class="log-line info">[系统] 启动AI深度采集引擎，共 ' + total + ' 条数据</div>');
+        $('#statsSummary').hide();
+    }
+
+    function handleProgressEvent(event) {
+        switch (event.type) {
+            case 'progress':
+                var pct = Math.round((event.current / event.total) * 100);
+                $('#progressBar').css('width', pct + '%');
+                $('#progressStats').text(event.current + '/' + event.total + ' — ' + (event.title || '').substring(0, 40));
+                addLog('step', '[' + event.current + '/' + event.total + '] ' + event.status + ': ' + (event.title || '').substring(0, 50));
+                break;
+            case 'log':
+                addLog('info', '  ' + event.message);
+                break;
+            case 'item_done':
+                if (event.success) {
+                    addLog('success', '  ✓ 完成: ' + (event.title || '').substring(0, 50));
+                } else {
+                    addLog('error', '  ✗ 失败: ' + (event.title || '').substring(0, 50) + (event.error ? ' — ' + event.error : ''));
+                }
+                break;
+        }
+    }
+
+    function updateStats(success, failed, total) {
+        $('#statTotal').text(total);
+        $('#statSuccess').text(success);
+        $('#statFailed').text(failed);
+        $('#statsSummary').show();
+    }
+
+    function addLog(cls, msg) {
+        var logArea = document.getElementById('logArea');
+        logArea.innerHTML += '<div class="log-line ' + cls + '">' + msg + '</div>';
+        logArea.scrollTop = logArea.scrollHeight;
+    }
+
+    function finishDeepCollect(stats) {
+        deepCollecting = false;
+        var completed = stats.completed || 0;
+        var failed = stats.failed || 0;
+        var total = stats.total || (completed + failed);
+
+        addLog('info', '[系统] ========== 采集完成 ==========');
+        addLog('success', '[系统] 成功: ' + completed + ' 条');
+        if (failed > 0) { addLog('error', '[系统] 失败: ' + failed + ' 条'); }
+        updateStats(completed, failed, total);
+        $('#progressBar').css('width', '100%');
+        $('#progressStats').text('完成: 成功' + completed + '/失败' + failed);
+
+        // Refresh table in background
+        setTimeout(function() {
+            tableIns.reload({ url: '/api/data_warehouse?page=1&limit=20&source_id=' + currentSourceId });
+        }, 1500);
+
+        // Capture final HTML before closing progress layer
+        var resultHtml = '<div class="progress-container">' + $('#deepProgressModal').html() + '</div>';
+        layer.close(progressLayerIndex);
+        progressLayerIndex = null;
+
+        // Open result modal with close button so user can review
+        layer.open({
+            type: 1,
+            title: 'AI深度采集结果',
+            area: ['700px', '520px'],
+            content: resultHtml,
+            btn: ['关闭'],
+            yes: function(idx){ layer.close(idx); }
+        });
+    }
+
+    // ====== Row tools ======
+    table.on('tool(dataTableFilter)', function(obj){
+        var data = obj.data;
+        if (obj.event === 'del') {
+            layer.confirm('确定要删除该条数据吗？', function(index){
+                $.ajax({
+                    url: '/api/data_warehouse', type: 'DELETE', data: {ids: String(data.id)},
+                    success: function(res){
+                        layer.msg(res.code === 0 ? '删除成功' : res.msg, {icon: res.code === 0 ? 1 : 2});
+                        tableIns.reload({ url: '/api/data_warehouse?page=1&limit=20&source_id=' + currentSourceId });
+                        layer.close(index);
+                    }
+                });
+            });
+        } else if (obj.event === 'deepCollect') {
+            layer.confirm('确定要对 "<b>' + escapeHtml(data.title || '').substring(0, 40) + '</b>" 进行AI深度采集吗？', {
+                title: 'AI深度采集确认', btn: ['开始采集', '取消']
+            }, function(index){
+                layer.close(index);
+                startDeepCollect(String(data.id), [data]);
+            });
+        } else if (obj.event === 'view') {
+            var dataId = data.id;
+            var deepStatus = data.deep_status || 0;
+            var html = '<div style="padding:16px;line-height:1.9;max-height:550px;overflow-y:auto;">'
+                + '<p><strong>标题：</strong>' + escapeHtml(data.title || '-') + '</p>'
+                + '<p><strong>URL：</strong><a href="' + escapeHtml(data.url || '#') + '" target="_blank" style="color:#4895ef;word-break:break-all;">' + escapeHtml(data.url || '-') + '</a></p>'
+                + '<p><strong>摘要：</strong>' + escapeHtml(data.summary || '-') + '</p>'
+                + '<p><strong>采集源：</strong>' + escapeHtml(data.source_name || '-') + '</p>'
+                + '<p><strong>来源：</strong>' + escapeHtml(data.source || '-') + '</p>'
+                + '<p><strong>作者：</strong>' + escapeHtml(data.author || '-') + '</p>'
+                + '<p><strong>发布日期：</strong>' + escapeHtml(data.publish_date || '-') + '</p>'
+                + '<p><strong>采集时间：</strong>' + escapeHtml(data.collected_at || '-') + '</p>'
+                + '<hr>'
+                + '<div style="white-space:pre-wrap;max-height:200px;overflow-y:auto;background:#f8f8f8;padding:12px;border-radius:6px;font-size:13px;margin-bottom:12px;">' + escapeHtml(data.content || '暂无内容') + '</div>';
+            // 深度采集结果
+            if (deepStatus === 2) {
+                html += '<div id="deepDetailArea" style="text-align:center;color:#999;padding:12px;">加载深度采集结果...</div>';
+                layer.open({ type: 1, title: '数据详情 #' + dataId, area: ['800px', '650px'], content: html });
+                // 异步加载深度采集详情
+                var detailUrl = '/api/deep_collect_detail?data_id=' + encodeURIComponent(dataId || '0');
+                fetch(detailUrl, {credentials:'same-origin'})
+                    .then(function(r){
+                        if (!r.ok) throw new Error('HTTP '+r.status);
+                        return r.json();
+                    })
+                    .then(function(res){
+                        var area = document.getElementById('deepDetailArea');
+                        if (!area) return;
+                        if (res && res.code === 0 && res.data) {
+                            var d = res.data;
+                            var deepHtml = '';
+                            if (d.summary_ai) deepHtml += '<div style="background:#e8f5e9;padding:12px;border-radius:8px;margin-bottom:10px;"><strong style="color:#2e7d32;">AI摘要：</strong><br>' + escapeHtml(d.summary_ai) + '</div>';
+                            if (d.keywords) {
+                                try {
+                                    var kws = JSON.parse(d.keywords);
+                                    deepHtml += '<p><strong>关键词：</strong> ' + kws.map(function(k){return '<span style="display:inline-block;background:#e3f2fd;color:#1565c0;padding:2px 10px;border-radius:12px;margin:2px;font-size:12px;">'+escapeHtml(k)+'</span>';}).join(' ') + '</p>';
+                                } catch(e2) { deepHtml += '<p><strong>关键词：</strong> ' + escapeHtml(d.keywords) + '</p>'; }
+                            }
+                            if (d.entities_json) {
+                                try {
+                                    var ents = JSON.parse(d.entities_json);
+                                    deepHtml += '<p><strong>命名实体：</strong></p><ul style="margin:4px 0 0 20px;font-size:13px;">';
+                                    for (var k in ents) {
+                                        if (ents[k] && ents[k].length > 0) deepHtml += '<li><em>' + k + '</em>: ' + ents[k].join(', ') + '</li>';
+                                    }
+                                    deepHtml += '</ul>';
+                                } catch(e3) {}
+                            }
+                            if (d.full_content) deepHtml += '<hr><details><summary style="cursor:pointer;color:#4895ef;font-size:13px;">查看全文内容</summary><div style="white-space:pre-wrap;max-height:300px;overflow-y:auto;background:#fafafa;padding:12px;border-radius:6px;font-size:12px;margin-top:8px;">' + escapeHtml(d.full_content) + '</div></details>';
+                            if (d.crawl_status) deepHtml += '<p style="font-size:11px;color:#999;margin-top:8px;">采集状态: ' + escapeHtml(d.crawl_status) + '</p>';
+                            area.innerHTML = deepHtml || '<span style="color:#999;">暂无深度采集详情</span>';
+                        } else {
+                            area.innerHTML = '<span style="color:#999;">' + (res && res.msg ? res.msg : '暂无深度采集详情') + '</span>';
+                        }
+                    })
+                    .catch(function(err){
+                        var area = document.getElementById('deepDetailArea');
+                        if (area) area.innerHTML = '<span style="color:#c62828;">加载失败: ' + (err.message || '未知错误') + '</span>';
+                    });
+            } else {
+                html += '<p style="color:#999;font-size:13px;">深度采集状态: ' + (deepStatus === 1 ? '采集中...' : deepStatus === 3 ? '采集失败' : '未进行深度采集') + '</p>';
+                layer.open({ type: 1, title: '数据详情 #' + dataId, area: ['800px', '550px'], content: html });
+            }
+        }
+    });
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        var div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+    }
+});
+</script>
+</body>
+</html>

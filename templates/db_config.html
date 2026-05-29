@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>数据库配置 - 后台管理</title>
+<link rel="stylesheet" href="{{ static_url('dist/layui/css/layui.css') }}">
+<style>
+.config-panel { max-width: 700px; margin: 20px auto; }
+.status-badge { padding: 4px 12px; border-radius: 20px; font-size: 12px; }
+.status-active { background: rgba(95,184,120,0.15); color: #5fb878; }
+</style>
+</head>
+<body>
+<div class="config-panel">
+<div class="layui-card">
+  <div class="layui-card-header">
+    数据库配置
+    <span id="currentStatus" style="float:right;font-size:12px;"></span>
+  </div>
+  <div class="layui-card-body">
+    <form class="layui-form" lay-filter="dbForm">
+      <div class="layui-form-item">
+        <label class="layui-form-label">数据库类型</label>
+        <div class="layui-input-block">
+          <input type="radio" name="db_type" value="sqlite" title="SQLite" checked>
+          <input type="radio" name="db_type" value="mysql" title="MySQL">
+        </div>
+      </div>
+      <div id="mysqlFields" style="display:none;">
+        <div class="layui-form-item"><label class="layui-form-label">主机地址</label><div class="layui-input-block"><input name="host" class="layui-input" value="127.0.0.1"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">端口</label><div class="layui-input-block"><input name="port" class="layui-input" type="number" value="3306"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">数据库名</label><div class="layui-input-block"><input name="database_name" class="layui-input" value="cnagentos"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">用户名</label><div class="layui-input-block"><input name="username" class="layui-input" value="root"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">密码</label><div class="layui-input-block"><input name="password" class="layui-input" type="password" value="123456"></div></div>
+        <div class="layui-form-item"><label class="layui-form-label">字符集</label><div class="layui-input-block"><input name="charset" class="layui-input" value="utf8mb4"></div></div>
+      </div>
+      <div class="layui-form-item">
+        <div class="layui-input-block">
+          <button type="button" class="layui-btn" lay-submit lay-filter="saveDb">保存配置</button>
+          <button type="button" class="layui-btn layui-btn-normal" id="testConnBtn">测试连接</button>
+          <button type="button" class="layui-btn layui-btn-warm" id="migrateBtn">数据迁移(SQLite→MySQL)</button>
+        </div>
+      </div>
+    </form>
+    <div id="migrateProgress" style="display:none;margin-top:16px;padding:12px;background:rgba(255,193,7,0.1);border-radius:8px;color:#ffc107;font-size:13px;"></div>
+  </div>
+</div>
+</div>
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+var xsrf = document.cookie.match(/_xsrf=([^;]+)/)?.[1]||'';
+layui.use(['form','layer'], function(){
+    var form = layui.form, layer = layui.layer;
+    fetch('/api/admin/db_config').then(r=>r.json()).then(function(res){
+        if(res.data){
+            var d = res.data;
+            document.querySelector('input[name=db_type][value='+(d.db_type||'sqlite')+']').checked = true;
+            document.getElementById('currentStatus').innerHTML = '<span class="status-badge status-active">当前: '+(d.db_type||'sqlite').toUpperCase()+'</span>';
+            if(d.db_type === 'mysql'){
+                document.getElementById('mysqlFields').style.display = 'block';
+                document.querySelector('input[name=host]').value = d.host||'';
+                document.querySelector('input[name=port]').value = d.port||3306;
+                document.querySelector('input[name=database_name]').value = d.database_name||'';
+                document.querySelector('input[name=username]').value = d.username||'';
+                document.querySelector('input[name=password]').value = d.password||'';
+                document.querySelector('input[name=charset]').value = d.charset||'utf8mb4';
+            }
+            form.render();
+        }
+    });
+    form.on('radio(db_type)', function(data){
+        document.getElementById('mysqlFields').style.display = data.value === 'mysql' ? 'block' : 'none';
+    });
+    form.on('submit(saveDb)', function(){
+        var data = form.val('dbForm');
+        data.action = 'save';
+        fetch('/api/admin/db_config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams(data).toString()}).then(r=>r.json()).then(function(r){layer.msg(r.msg);});
+        return false;
+    });
+    document.getElementById('testConnBtn').addEventListener('click', function(){
+        var data = form.val('dbForm');
+        data.action = 'test';
+        layer.load();
+        fetch('/api/admin/db_config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams(data).toString()}).then(r=>r.json()).then(function(r){layer.closeAll();layer.msg(r.msg);});
+    });
+    document.getElementById('migrateBtn').addEventListener('click', function(){
+        layer.confirm('确定将SQLite数据迁移到MySQL？此操作会向MySQL写入数据。', function(){
+            var data = form.val('dbForm');
+            data.action = 'migrate';
+            document.getElementById('migrateProgress').style.display = 'block';
+            document.getElementById('migrateProgress').textContent = '迁移中，请稍候...';
+            layer.load();
+            fetch('/api/admin/db_config',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams(data).toString()}).then(r=>r.json()).then(function(r){
+                layer.closeAll();
+                document.getElementById('migrateProgress').textContent = r.msg;
+                layer.msg(r.msg);
+            });
+        });
+    });
+});
+</script>
+</body>
+</html>

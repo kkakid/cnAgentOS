@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>角色与权限管理</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body { padding: 20px; background-color: #f2f2f2; }
+        .layui-card { margin-bottom: 15px; }
+        .flex-container { display: flex; gap: 20px; }
+        .flex-left { flex: 2; }
+        .flex-right { flex: 1; }
+    </style>
+</head>
+<body>
+
+<div class="flex-container">
+    <!-- 左侧：角色列表 -->
+    <div class="flex-left">
+        <div class="layui-card">
+            <div class="layui-card-header">
+                <i class="fas fa-user-shield"></i> 角色管理
+            </div>
+            <div class="layui-card-body">
+                <script type="text/html" id="toolbarRole">
+                    <div class="layui-btn-container">
+                        <button class="layui-btn layui-btn-sm layui-btn-normal" lay-event="add">
+                            <i class="fas fa-plus"></i> 新增角色
+                        </button>
+                    </div>
+                </script>
+
+                <table class="layui-hide" id="roleTable" lay-filter="roleTableFilter"></table>
+
+                <script type="text/html" id="rowBarRole">
+                    {% raw '{{# if(d.is_system === 1) { }}' %}
+                        <span class="layui-badge layui-bg-gray">系统内置</span>
+                    {% raw '{{# } else { }}' %}
+                        <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
+                        <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+                    {% raw '{{# } }}' %}
+                </script>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：权限分配树 -->
+    <div class="flex-right">
+        <div class="layui-card">
+            <div class="layui-card-header">
+                <i class="fas fa-key"></i> 权限分配 <span id="currentRoleName" style="color: #1e9fff; margin-left: 10px;">(请选择角色)</span>
+            </div>
+            <div class="layui-card-body">
+                <div id="functionTree" class="demo-tree"></div>
+                <div style="margin-top: 20px;">
+                    <button class="layui-btn layui-btn-normal layui-btn-disabled" id="btnSaveAuth" disabled>保存权限</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 新增/编辑角色的弹窗表单 -->
+<form class="layui-form" id="roleForm" style="display:none; padding: 20px 30px 0 0;" lay-filter="roleFormFilter">
+    <input type="hidden" name="id" id="roleId">
+    <div class="layui-form-item">
+        <label class="layui-form-label">角色名称</label>
+        <div class="layui-input-block">
+            <input type="text" name="name" required lay-verify="required" placeholder="请输入角色名称" autocomplete="off" class="layui-input">
+        </div>
+    </div>
+    <div class="layui-form-item layui-form-text">
+        <label class="layui-form-label">角色描述</label>
+        <div class="layui-input-block">
+            <textarea name="description" placeholder="请输入描述" class="layui-textarea"></textarea>
+        </div>
+    </div>
+    <button lay-submit lay-filter="submitRole" id="submitBtn" style="display:none;">提交</button>
+</form>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+function getCookie(name) {
+    var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
+    return r ? r[1] : undefined;
+}
+
+layui.use(['table', 'form', 'layer', 'tree', 'jquery'], function(){
+    var table = layui.table;
+    var form = layui.form;
+    var layer = layui.layer;
+    var tree = layui.tree;
+    var $ = layui.jquery;
+    
+    var currentRoleId = null;
+    var isCurrentRoleSystem = false;
+    var allFunctionsTreeData = [];
+
+    $.ajaxSetup({
+        beforeSend: function(jqXHR, settings) {
+            var type = settings.type.toUpperCase();
+            if (type !== 'GET' && type !== 'HEAD' && type !== 'OPTIONS') {
+                jqXHR.setRequestHeader("X-XSRFToken", getCookie("_xsrf"));
+            }
+        }
+    });
+
+    // 渲染角色表格
+    table.render({
+        elem: '#roleTable'
+        ,url: '/api/roles'
+        ,toolbar: '#toolbarRole'
+        ,page: true
+        ,cols: [[
+            {type: 'radio'}
+            ,{field: 'id', title: 'ID', width: 60}
+            ,{field: 'name', title: '角色名称', width: 120}
+            ,{field: 'description', title: '描述'}
+            ,{fixed: 'right', title: '操作', toolbar: '#rowBarRole', width: 150}
+        ]]
+    });
+
+    // 监听角色表格单选框，联动右侧权限树
+    table.on('radio(roleTableFilter)', function(obj){
+        var data = obj.data;
+        currentRoleId = data.id;
+        isCurrentRoleSystem = (data.is_system === 1);
+        $('#currentRoleName').text('- ' + data.name);
+        
+        if(isCurrentRoleSystem) {
+            $('#btnSaveAuth').addClass('layui-btn-disabled').prop('disabled', true);
+            $('#btnSaveAuth').text('系统内置角色拥有所有权限');
+            tree.reload('authTreeId', {data: allFunctionsTreeData, showCheckbox: false});
+        } else {
+            $('#btnSaveAuth').removeClass('layui-btn-disabled').prop('disabled', false);
+            $('#btnSaveAuth').text('保存权限');
+            // 获取该角色已有权限
+            loadRoleFunctions(currentRoleId);
+        }
+    });
+
+    // 监听头工具栏事件
+    table.on('toolbar(roleTableFilter)', function(obj){
+        if(obj.event === 'add'){
+            openRoleForm('新增角色');
+        }
+    });
+
+    // 监听行工具事件
+    table.on('tool(roleTableFilter)', function(obj){
+        var data = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定要删除角色 [' + data.name + '] 吗？', function(index){
+                $.ajax({
+                    url: '/api/roles',
+                    type: 'DELETE',
+                    data: {id: data.id},
+                    success: function(res){
+                        if(res.code === 0){
+                            layer.msg(res.msg, {icon: 1});
+                            table.reload('roleTable');
+                            if(currentRoleId === data.id) {
+                                currentRoleId = null;
+                                $('#currentRoleName').text('(请选择角色)');
+                                $('#btnSaveAuth').addClass('layui-btn-disabled').prop('disabled', true);
+                                tree.reload('authTreeId', {data: allFunctionsTreeData, showCheckbox: false});
+                            }
+                        } else {
+                            layer.msg(res.msg, {icon: 2});
+                        }
+                        layer.close(index);
+                    }
+                });
+            });
+        } else if(obj.event === 'edit'){
+            openRoleForm('编辑角色', data);
+        }
+    });
+
+    function openRoleForm(title, data) {
+        var isEdit = !!data;
+        $('#roleForm')[0].reset();
+        $('#roleId').val('');
+        
+        if (isEdit) {
+            form.val('roleFormFilter', {
+                "id": data.id,
+                "name": data.name,
+                "description": data.description
+            });
+        }
+
+        layer.open({
+            type: 1,
+            title: title,
+            area: ['400px', '300px'],
+            content: $('#roleForm'),
+            btn: ['确定', '取消'],
+            yes: function(index, layero){
+                $('#submitBtn').click();
+            },
+            btn2: function(index, layero){
+                layer.close(index);
+            }
+        });
+    }
+
+    form.on('submit(submitRole)', function(data){
+        var field = data.field;
+        var isEdit = !!field.id;
+        var type = isEdit ? 'PUT' : 'POST';
+        
+        $.ajax({
+            url: '/api/roles',
+            type: type,
+            data: field,
+            success: function(res){
+                if(res.code === 0){
+                    layer.closeAll('page');
+                    layer.msg(res.msg, {icon: 1});
+                    table.reload('roleTable');
+                } else {
+                    layer.msg(res.msg, {icon: 2});
+                }
+            }
+        });
+        return false;
+    });
+
+    // 将扁平数组转为树形结构用于 layui tree
+    function arrayToTree(items) {
+        var result = [];
+        var itemMap = {};
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            item.title = item.name; // layui tree 需要 title 字段
+            itemMap[item.id] = item;
+        }
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            if (item.parent_id && item.parent_id !== 0 && itemMap[item.parent_id]) {
+                if (!itemMap[item.parent_id].children) {
+                    itemMap[item.parent_id].children = [];
+                }
+                itemMap[item.parent_id].children.push(item);
+            } else {
+                result.push(item);
+            }
+        }
+        return result;
+    }
+
+    // 加载所有功能作为权限树基础数据
+    function loadAllFunctions() {
+        $.get('/api/functions', function(res){
+            if(res.code === 0){
+                allFunctionsTreeData = arrayToTree(res.data);
+                // 初始化渲染一棵空树（不带复选框，提示选择角色）
+                tree.render({
+                    elem: '#functionTree'
+                    ,data: allFunctionsTreeData
+                    ,id: 'authTreeId'
+                    ,showCheckbox: false
+                });
+            }
+        });
+    }
+    loadAllFunctions();
+
+    // 加载指定角色的权限
+    function loadRoleFunctions(roleId) {
+        $.get('/api/role_functions?role_id=' + roleId, function(res){
+            if(res.code === 0){
+                var checkedIds = res.data;
+                // 重新渲染树，带复选框
+                tree.render({
+                    elem: '#functionTree'
+                    ,data: allFunctionsTreeData
+                    ,id: 'authTreeId'
+                    ,showCheckbox: true
+                });
+                // 勾选已有权限
+                tree.setChecked('authTreeId', checkedIds);
+            }
+        });
+    }
+
+    // 保存权限分配
+    $('#btnSaveAuth').click(function(){
+        if(!currentRoleId || isCurrentRoleSystem) return;
+        
+        var checkedData = tree.getChecked('authTreeId');
+        var selectedIds = [];
+        
+        // 递归获取所有选中的节点 ID
+        function getIds(data) {
+            for(var i=0; i<data.length; i++){
+                selectedIds.push(data[i].id);
+                if(data[i].children){
+                    getIds(data[i].children);
+                }
+            }
+        }
+        getIds(checkedData);
+        
+        $.ajax({
+            url: '/api/role_functions',
+            type: 'POST',
+            data: {
+                role_id: currentRoleId,
+                function_ids: selectedIds.join(',')
+            },
+            success: function(res){
+                if(res.code === 0){
+                    layer.msg(res.msg, {icon: 1});
+                } else {
+                    layer.msg(res.msg, {icon: 2});
+                }
+            }
+        });
+    });
+
+});
+</script>
+</body>
+</html>

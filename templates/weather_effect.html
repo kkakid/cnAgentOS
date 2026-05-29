@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天气特效联动 - AI 智能瞭望与智能问数系统</title>
+    <style>
+        :root {
+            --card-bg: rgba(20, 24, 36, 0.92);
+            --text: #e0e0e0;
+            --sub: #8899aa;
+            --accent: #5fb878;
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            min-height:100vh; display:flex; align-items:center; justify-content:center;
+            font-family:'PingFang SC','Microsoft YaHei',sans-serif;
+            background: transparent;
+        }
+        .card {
+            background: var(--card-bg); border-radius: 20px; padding: 40px 48px;
+            box-shadow: 0 16px 48px rgba(0,0,0,.4); color: var(--text);
+            text-align: center; min-width: 380px; max-width: 440px;
+            backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.08);
+            transition: all .3s;
+            position: relative; z-index: 10;
+        }
+        .weather-icon { font-size: 72px; line-height: 1.1; margin-bottom: 6px; }
+        .weather-text { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+        .weather-temp { font-size: 52px; font-weight: 300; line-height: 1.1; margin-bottom: 2px; }
+        .weather-city-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 24px; }
+        .city-input {
+            background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.15);
+            color: #fff; padding: 6px 14px; border-radius: 16px; font-size: 15px;
+            width: 100px; text-align: center; outline: none; transition: border .2s;
+        }
+        .city-input:focus { border-color: var(--accent); }
+        .btn-icon {
+            background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1);
+            color: #fff; width: 34px; height: 34px; border-radius: 50%; cursor: pointer;
+            font-size: 16px; transition: all .2s; display: flex; align-items: center; justify-content: center;
+        }
+        .btn-icon:hover { background: rgba(255,255,255,.18); }
+        .toggle-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+        .btn-toggle {
+            border: none; color: #fff; padding: 10px 28px; border-radius: 22px;
+            font-size: 14px; font-weight: 600; cursor: pointer; letter-spacing: 1px;
+            transition: all .25s; min-width: 120px;
+        }
+        .btn-toggle.on  { background: linear-gradient(135deg, #5fb878, #3d9140); }
+        .btn-toggle.off { background: linear-gradient(135deg, #5a5a6e, #3a3a4e); }
+        .btn-toggle:hover { transform: scale(1.04); }
+        .stats-row { display: flex; gap: 24px; justify-content: center; font-size: 13px; color: var(--sub); }
+        .stats-row span { background: rgba(255,255,255,.06); padding: 4px 14px; border-radius: 12px; }
+        .stats-row b { color: #fff; }
+        .last-update { font-size: 11px; color: #556; margin-top: 14px; }
+        .error-msg { color: #ff6b6b; font-size: 13px; margin-top: 8px; display: none; }
+        .loading { opacity: .5; pointer-events: none; }
+    </style>
+</head>
+<body>
+
+<script src="{{ static_url('js/weather_effects.js') }}"></script>
+<div class="card" id="card">
+    <div class="weather-icon" id="w-icon">☁️</div>
+    <div class="weather-text" id="w-text">加载中...</div>
+    <div class="weather-temp" id="w-temp">--°</div>
+    <div class="weather-city-row">
+        <input class="city-input" id="w-city" placeholder="城市" maxlength="10" autocomplete="off">
+        <button class="btn-icon" id="w-refresh" title="刷新天气">🔄</button>
+    </div>
+
+    <div class="toggle-row">
+        <button class="btn-toggle on" id="w-toggle">特效已开启</button>
+    </div>
+
+    <div class="stats-row">
+        <span>粒子: <b id="w-count">--</b></span>
+        <span>FPS: <b id="w-fps">--</b></span>
+    </div>
+
+    <div class="last-update" id="w-update"></div>
+    <div class="error-msg" id="w-error"></div>
+</div>
+
+<script>
+(function(){
+    var $icon    = document.getElementById('w-icon');
+    var $text    = document.getElementById('w-text');
+    var $temp    = document.getElementById('w-temp');
+    var $city    = document.getElementById('w-city');
+    var $refresh = document.getElementById('w-refresh');
+    var $toggle  = document.getElementById('w-toggle');
+    var $count   = document.getElementById('w-count');
+    var $fps     = document.getElementById('w-fps');
+    var $update  = document.getElementById('w-update');
+    var $error   = document.getElementById('w-error');
+    var $card    = document.getElementById('card');
+
+    var API = '/api/weather/current';
+    var POLL_MS = 5 * 60 * 1000;
+    var pollTimer = null;
+
+    // ========== 状态 (localStorage 同步) ==========
+    var enabled = localStorage.getItem('wx_enabled') !== 'false';
+    var city = localStorage.getItem('wx_city') || '成都';
+    $city.value = city;
+
+    // 天气类型对应的预估粒子数
+    var counts = { rain:140, snow:100, clear:50, cloudy:25 };
+
+    function saveCity(v)  { city = v; localStorage.setItem('wx_city', city); }
+    function saveEnabled(v) { enabled = v; localStorage.setItem('wx_enabled', v ? 'true' : 'false'); }
+
+    // ========== UI 更新 ==========
+    function renderToggle() {
+        $toggle.textContent = enabled ? '特效已开启' : '特效已关闭';
+        $toggle.className = 'btn-toggle ' + (enabled ? 'on' : 'off');
+    }
+
+    function renderWeather(data) {
+        var type = data.type, icons = { clear:'☀️', rain:'🌧️', snow:'❄️', cloudy:'☁️' };
+        $icon.textContent = icons[type] || '☁️';
+        $text.textContent = data.text;
+        $temp.textContent = (data.temp || '--') + '°';
+        $count.textContent = enabled ? (counts[type] || 0) : 0;
+        var now = new Date();
+        $update.textContent = '更新于 ' + now.getHours().toString().padStart(2,'0') + ':' +
+                              now.getMinutes().toString().padStart(2,'0') + ':' +
+                              now.getSeconds().toString().padStart(2,'0');
+        $error.style.display = 'none';
+        // 触发背景粒子特效
+        if (enabled && window.CNAgentOS && window.CNAgentOS.weatherEffects) {
+            window.CNAgentOS.weatherEffects.setWeather(type);
+        }
+    }
+
+    function showError(msg) {
+        $error.textContent = msg;
+        $error.style.display = 'block';
+    }
+
+    // ========== API 调用 ==========
+    function fetchWeather() {
+        $card.classList.add('loading');
+        fetch(API + '?city=' + encodeURIComponent(city), { credentials:'same-origin' })
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+                $card.classList.remove('loading');
+                if (d.code === 0 && d.data) {
+                    renderWeather(d.data);
+                } else {
+                    showError(d.msg || '查询失败');
+                }
+            })
+            .catch(function(e){
+                $card.classList.remove('loading');
+                showError('网络异常: ' + e.message);
+            });
+    }
+
+    function refreshWeather() {
+        var v = $city.value.trim();
+        if (!v) { $city.value = city; return; }
+        if (v !== city) saveCity(v);
+        fetchWeather();
+    }
+
+    // ========== 事件 ==========
+    $refresh.addEventListener('click', refreshWeather);
+    $city.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') refreshWeather();
+    });
+    $city.addEventListener('blur', function() {
+        if ($city.value.trim() && $city.value.trim() !== city) refreshWeather();
+    });
+
+    $toggle.addEventListener('click', function() {
+        saveEnabled(!enabled);
+        renderToggle();
+        if (enabled) {
+            var type = getCurrentType();
+            $count.textContent = counts[type] || 0;
+            if (window.CNAgentOS && window.CNAgentOS.weatherEffects) {
+                window.CNAgentOS.weatherEffects.setWeather(type);
+            }
+        } else {
+            $count.textContent = 0;
+            if (window.CNAgentOS && window.CNAgentOS.weatherEffects) {
+                window.CNAgentOS.weatherEffects.stop();
+            }
+        }
+    });
+    function getCurrentType() {
+        var icons = {'☀️':'clear','🌧️':'rain','❄️':'snow','☁️':'cloudy'};
+        return icons[$icon.textContent] || 'cloudy';
+    }
+
+    // ========== 跨帧获取真实粒子数/FPS (postMessage 桥接父窗口) ==========
+    window.addEventListener('message', function(e) {
+        if (e.data.wx_particles !== undefined) {
+            $count.textContent = e.data.wx_particles;
+            $fps.textContent = e.data.wx_fps || '--';
+        }
+    });
+    setInterval(function() { window.parent.postMessage('wx_stats', '*'); }, 1000);
+
+    // ========== 初始化 ==========
+    renderToggle();
+    fetchWeather();
+    pollTimer = setInterval(fetchWeather, POLL_MS);
+})();
+</script>
+</body>
+</html>
