@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>即时通讯 - AI 智能瞭望与智能问数系统</title>
+<link rel="stylesheet" href="{{ static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #0c0c1e 0%, #1a1a3e 30%, #0d0d2b 70%, #050510 100%);
+  font-family: 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', sans-serif;
+  color: #e0e0e0;
+  overflow-x: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background-image:
+    radial-gradient(ellipse at 20% 50%, rgba(72,149,239,0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 20%, rgba(120,80,255,0.05) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 80%, rgba(0,200,180,0.04) 0%, transparent 50%);
+  pointer-events: none;
+  z-index: 0;
+}
+.container {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 40px;
+}
+.page-title {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  margin-bottom: 12px;
+  background: linear-gradient(135deg, #4895ef, #7c5cfc, #00c8b4);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.page-subtitle {
+  font-size: 14px;
+  color: #6b7280;
+  margin-bottom: 60px;
+  letter-spacing: 2px;
+}
+.cards {
+  display: flex;
+  gap: 40px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.card {
+  width: 320px;
+  padding: 50px 36px;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 24px;
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  text-decoration: none;
+  color: #e0e0e0;
+  transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1.2);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: -100%;
+  width: 100%; height: 100%;
+  background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.05) 50%, transparent 60%);
+  transition: left 0.6s;
+}
+.card:hover::before {
+  left: 100%;
+}
+.card:hover {
+  transform: translateY(-8px) scale(1.03);
+  border-color: rgba(72,149,239,0.4);
+  box-shadow: 0 20px 60px rgba(72,149,239,0.2), 0 0 40px rgba(124,92,252,0.1);
+}
+.card-icon {
+  width: 80px;
+  height: 80px;
+  margin: 0 auto 24px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  transition: transform 0.4s;
+}
+.card:hover .card-icon {
+  transform: rotateY(180deg);
+}
+.card-icon.blue {
+  background: linear-gradient(135deg, rgba(72,149,239,0.15), rgba(72,149,239,0.05));
+  color: #4895ef;
+  border: 1px solid rgba(72,149,239,0.2);
+}
+.card-icon.purple {
+  background: linear-gradient(135deg, rgba(124,92,252,0.15), rgba(124,92,252,0.05));
+  color: #7c5cfc;
+  border: 1px solid rgba(124,92,252,0.2);
+}
+.card-title {
+  font-size: 22px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  letter-spacing: 2px;
+}
+.card-desc {
+  font-size: 14px;
+  color: #8e8ea0;
+  line-height: 1.6;
+}
+.card-arrow {
+  display: inline-block;
+  margin-top: 20px;
+  font-size: 13px;
+  color: #6b7280;
+  transition: all 0.3s;
+}
+.card:hover .card-arrow {
+  color: #4895ef;
+  transform: translateX(4px);
+}
+@media (max-width: 768px) {
+  .cards { flex-direction: column; gap: 24px; }
+  .card { width: 280px; padding: 36px 28px; }
+  .page-title { font-size: 24px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="page-title">选择功能模块</div>
+  <div class="page-subtitle">AI 智能瞭望与智能问数系统</div>
+  <div class="cards">
+    <a href="/chat_assistant" class="card">
+      <div class="card-icon blue">
+        <i class="fas fa-robot"></i>
+      </div>
+      <div class="card-title">智能问数</div>
+      <div class="card-desc">AI智能对话，数据库查询分析</div>
+      <div class="card-arrow">进入模块 <i class="fas fa-arrow-right"></i></div>
+    </a>
+    <a href="/im/main" class="card">
+      <div class="card-icon purple">
+        <i class="fas fa-comments"></i>
+      </div>
+      <div class="card-title">智能聊天</div>
+      <div class="card-desc">即时通讯，仿微信聊天体验</div>
+      <div class="card-arrow">进入模块 <i class="fas fa-arrow-right"></i></div>
+    </a>
+  </div>
+</div>
+</body>
+</html>

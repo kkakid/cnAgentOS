@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>自动采集 - 智能瞭望</title>
+<link rel="stylesheet" href="{{ static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+<style>
+:root {
+    --bg:#0a0e17; --card:rgba(255,255,255,0.025); --border:rgba(255,255,255,0.06);
+    --text:#d8dce6; --dim:#6b7394; --muted:#3d4258;
+    --teal:#00c8b4; --blue:#4895ef; --purple:#7c5cfc; --red:#ef4444; --green:#4caf84; --orange:#ffa500;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;background:var(--bg);color:var(--text);font-family:'PingFang SC','Microsoft YaHei',sans-serif;padding:24px}
+h1{font-size:18px;margin-bottom:20px;letter-spacing:2px;display:flex;align-items:center;gap:10px}
+h1 i{color:var(--teal)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:16px}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.card-title{font-size:14px;font-weight:600;letter-spacing:1px}
+.btn{padding:8px 16px;border:none;border-radius:6px;cursor:pointer;font-size:12px;letter-spacing:1px;transition:all 0.2s;color:#fff}
+.btn-teal{background:linear-gradient(135deg,var(--teal),#009688)}
+.btn-teal:hover{opacity:0.9;transform:translateY(-1px)}
+.btn-blue{background:linear-gradient(135deg,var(--blue),#1a5dcf)}
+.btn-purple{background:linear-gradient(135deg,var(--purple),#5a3dcf)}
+.btn-red{background:rgba(239,68,68,0.15);color:var(--red)}
+.btn-red:hover{background:rgba(239,68,68,0.25)}
+.btn-ghost{background:rgba(255,255,255,0.05);color:var(--dim)}
+.btn-ghost:hover{background:rgba(255,255,255,0.1);color:var(--text)}
+.task-row{display:flex;align-items:center;gap:12px;padding:12px;background:rgba(255,255,255,0.015);border:1px solid var(--border);border-radius:8px;margin-bottom:8px;flex-wrap:wrap}
+.task-info{flex:1;min-width:200px}
+.task-name{font-size:13px;font-weight:600;margin-bottom:2px}
+.task-meta{font-size:10px;color:var(--dim);line-height:1.5}
+.task-status{padding:3px 10px;border-radius:12px;font-size:10px;white-space:nowrap}
+.s-idle{background:rgba(0,200,180,0.1);color:var(--teal)}
+.s-running{background:rgba(255,165,0,0.15);color:var(--orange)}
+.s-error{background:rgba(239,68,68,0.1);color:var(--red)}
+.task-actions{display:flex;gap:4px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-grid label{font-size:11px;color:var(--dim)}
+.form-grid input,.form-grid textarea{width:100%;padding:8px 10px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;outline:none;font-family:inherit;resize:vertical}
+.form-grid input:focus,.form-grid textarea:focus{border-color:var(--teal)}
+.empty-state{text-align:center;padding:40px;color:var(--dim);font-size:13px}
+.empty-state i{font-size:40px;margin-bottom:12px;opacity:0.3;display:block}
+small{color:var(--dim);font-size:10px}
+</style>
+</head>
+<body>
+
+<h1><i class="fas fa-robot"></i> 自动采集任务管理</h1>
+
+<div class="card" id="taskListCard">
+  <div class="card-header">
+    <span class="card-title">任务列表</span>
+    <button class="btn btn-teal" onclick="showForm()"><i class="fas fa-plus"></i> 新建任务</button>
+  </div>
+  <div id="taskList"><div class="empty-state"><i class="fas fa-inbox"></i>暂无自动采集任务</div></div>
+</div>
+
+<div class="card" id="formCard" style="display:none">
+  <div class="card-header">
+    <span class="card-title" id="formTitle">新建自动采集任务</span>
+    <button class="btn btn-ghost" onclick="hideForm()">取消</button>
+  </div>
+  <input type="hidden" id="taskId">
+  <div class="form-grid">
+    <div><label>任务名称</label><input id="tName" value="自动采集任务"></div>
+    <div><label>执行间隔(分钟)</label><input id="tInterval" type="number" value="30"></div>
+    <div><label>采集页数</label><input id="tPages" type="number" value="2"></div>
+    <div><label>数据保留(天)</label><input id="tRetain" type="number" value="30"></div>
+    <div style="grid-column:1/-1"><label>关键词 <small>每行一个，采集时轮流使用</small></label><textarea id="tKeywords" rows="3"></textarea></div>
+    <div style="grid-column:1/-1"><label>采集源ID <small>逗号分隔，对应数据源管理中的采集源</small></label><input id="tSourceIds" placeholder="1,2"></div>
+    <div><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="tEnabled" style="accent-color:var(--teal)"> 启用任务</label></div>
+    <div><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="tDeep" style="accent-color:var(--purple)"> 采集后自动深度分析</label></div>
+  </div>
+  <div style="margin-top:14px;display:flex;gap:8px">
+    <button class="btn btn-teal" onclick="saveTask()">保存</button>
+    <button class="btn btn-purple" id="triggerBtn" style="display:none" onclick="triggerTask()">立即执行</button>
+  </div>
+</div>
+
+<script>
+var xsrf = (document.cookie.match(/_xsrf=([^;]+)/)||[])[1]||'';
+
+function api(url, opts) {
+    opts = opts || {};
+    var h = {'X-XSRFToken': xsrf};
+    if (opts.body) h['Content-Type'] = 'application/x-www-form-urlencoded';
+    return fetch(url, {method:opts.method||'GET', headers:h, body:opts.body, credentials:'same-origin'}).then(function(r){return r.json()});
+}
+
+function loadTasks() {
+    api('/api/auto_collect/config').then(function(res){
+        var list = document.getElementById('taskList');
+        if (!res.data || !res.data.length) {
+            list.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i>暂无自动采集任务<br><small>点击"新建任务"创建第一个自动采集配置</small></div>';
+            return;
+        }
+        var h = '';
+        res.data.forEach(function(t){
+            var sc = t.status==='running'?'s-running':t.status==='error'?'s-error':'s-idle';
+            var st = t.status==='running'?'运行中':t.status==='error'?'错误':'空闲';
+            h += '<div class="task-row">'
+                + '<div class="task-info"><div class="task-name">' + he(t.name) + '</div>'
+                + '<div class="task-meta">间隔' + (t.interval_minutes||30) + '分钟 | 已执行' + (t.run_count||0) + '次'
+                + (t.last_run_at ? ' | 上次:' + t.last_run_at.substring(11,19) : '')
+                + (t.next_run_at ? ' | 下次:' + t.next_run_at.substring(11,19) : '')
+                + (t.auto_deep_collect ? ' | 自动深度分析' : '')
+                + (t.enabled ? '' : ' | <span style=\"color:var(--muted)\">已暂停</span>') + '</div></div>'
+                + '<span class="task-status ' + sc + '">' + st + '</span>'
+                + '<div class="task-actions">'
+                + '<button class="btn btn-blue" style="padding:4px 10px;font-size:10px" onclick="editTask(' + t.id + ')">编辑</button>'
+                + '<button class="btn btn-purple" style="padding:4px 10px;font-size:10px" onclick="triggerTask(' + t.id + ')">执行</button>'
+                + '<button class="btn btn-red" style="padding:4px 10px;font-size:10px" onclick="deleteTask(' + t.id + ')">删除</button>'
+                + '</div></div>';
+        });
+        list.innerHTML = h;
+    });
+}
+
+function showForm() {
+    document.getElementById('taskId').value = '';
+    document.getElementById('tName').value = '自动采集任务';
+    document.getElementById('tInterval').value = 30;
+    document.getElementById('tPages').value = 2;
+    document.getElementById('tRetain').value = 30;
+    document.getElementById('tKeywords').value = '';
+    document.getElementById('tSourceIds').value = '';
+    document.getElementById('tEnabled').checked = false;
+    document.getElementById('tDeep').checked = false;
+    document.getElementById('triggerBtn').style.display = 'none';
+    document.getElementById('formTitle').textContent = '新建自动采集任务';
+    document.getElementById('formCard').style.display = 'block';
+}
+
+function editTask(id) {
+    api('/api/auto_collect/config?id=' + id).then(function(res){
+        if (!res.data) return;
+        var t = res.data;
+        document.getElementById('taskId').value = t.id;
+        document.getElementById('tName').value = t.name || '';
+        document.getElementById('tInterval').value = t.interval_minutes || 30;
+        document.getElementById('tPages').value = t.page_count || 2;
+        document.getElementById('tRetain').value = t.retain_days || 30;
+        document.getElementById('tKeywords').value = t.keywords || '';
+        document.getElementById('tSourceIds').value = t.source_ids || '';
+        document.getElementById('tEnabled').checked = t.enabled === 1;
+        document.getElementById('tDeep').checked = t.auto_deep_collect === 1;
+        document.getElementById('triggerBtn').style.display = 'inline-block';
+        document.getElementById('formTitle').textContent = '编辑自动采集任务';
+        document.getElementById('formCard').style.display = 'block';
+    });
+}
+
+function hideForm() { document.getElementById('formCard').style.display = 'none'; }
+
+function saveTask() {
+    var id = document.getElementById('taskId').value;
+    var data = 'name=' + encodeURIComponent(document.getElementById('tName').value)
+        + '&enabled=' + (document.getElementById('tEnabled').checked ? 1 : 0)
+        + '&source_ids=' + encodeURIComponent(document.getElementById('tSourceIds').value)
+        + '&keywords=' + encodeURIComponent(document.getElementById('tKeywords').value)
+        + '&interval_minutes=' + document.getElementById('tInterval').value
+        + '&page_count=' + document.getElementById('tPages').value
+        + '&auto_deep_collect=' + (document.getElementById('tDeep').checked ? 1 : 0)
+        + '&retain_days=' + document.getElementById('tRetain').value;
+    if (id) data += '&id=' + id;
+    api('/api/auto_collect/config', {method: id ? 'PUT' : 'POST', body: data}).then(function(res){
+        alert(res.msg);
+        hideForm();
+        loadTasks();
+    });
+}
+
+function triggerTask(id) {
+    if (!id) id = document.getElementById('taskId').value;
+    if (!id) return;
+    api('/api/auto_collect/trigger', {method:'POST', body:'id='+id}).then(function(res){
+        alert(res.msg);
+        loadTasks();
+    });
+}
+
+function deleteTask(id) {
+    if (!confirm('确定删除此任务？')) return;
+    api('/api/auto_collect/config', {method:'DELETE', body:'id='+id}).then(function(res){
+        alert(res.msg);
+        loadTasks();
+    });
+}
+
+function he(s) { if (!s) return ''; var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+loadTasks();
+// Auto-refresh every 30s
+setInterval(loadTasks, 30000);
+</script>
+</body>
+</html>

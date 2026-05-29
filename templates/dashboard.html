@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>控制台 - 智能瞭望与智能问数系统</title>
+<link rel="stylesheet" href="{{ static_url('dist/layui/css/layui.css') }}">
+<link rel="stylesheet" href="{{ static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+<style>
+body { padding: 20px; background: #f5f6fa; font-family: 'PingFang SC','Microsoft YaHei',sans-serif; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
+.stat-card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; align-items: center; gap: 16px; transition: transform 0.2s, box-shadow 0.2s; }
+.stat-card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+.stat-icon { width: 56px; height: 56px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #fff; flex-shrink: 0; }
+.stat-icon.blue { background: linear-gradient(135deg, #4895ef, #3b82f6); }
+.stat-icon.green { background: linear-gradient(135deg, #34d399, #10b981); }
+.stat-icon.purple { background: linear-gradient(135deg, #a78bfa, #8b5cf6); }
+.stat-icon.orange { background: linear-gradient(135deg, #fb923c, #f97316); }
+.stat-icon.red { background: linear-gradient(135deg, #f87171, #ef4444); }
+.stat-icon.cyan { background: linear-gradient(135deg, #22d3ee, #06b6d4); }
+.stat-value { font-size: 28px; font-weight: 700; color: #1f2937; }
+.stat-label { font-size: 13px; color: #6b7280; margin-top: 2px; }
+.bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.panel { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+.panel-title { font-size: 15px; font-weight: 600; color: #374151; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f3f4f6; }
+.quick-link { display: inline-block; padding: 8px 18px; margin: 4px; background: #f3f4f6; border-radius: 6px; color: #374151; text-decoration: none; font-size: 13px; transition: all 0.2s; }
+.quick-link:hover { background: #4895ef; color: #fff; }
+.info-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f9fafb; font-size: 13px; }
+.info-item .label { color: #6b7280; }
+.info-item .value { color: #374151; font-weight: 500; }
+</style>
+</head>
+<body>
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-icon blue"><i class="fas fa-users"></i></div>
+    <div><div class="stat-value">{{ stats.get('user_count', 0) }}</div><div class="stat-label">用户总数</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon green"><i class="fas fa-comments"></i></div>
+    <div><div class="stat-value">{{ stats.get('conv_today', 0) }}</div><div class="stat-label">今日对话数</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon purple"><i class="fas fa-database"></i></div>
+    <div><div class="stat-value">{{ stats.get('data_count', 0) }}</div><div class="stat-label">采集数据量</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon orange"><i class="fas fa-robot"></i></div>
+    <div><div class="stat-value">{{ stats.get('model_count', 0) }}</div><div class="stat-label">活跃模型数</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon cyan"><i class="fas fa-user-astronaut"></i></div>
+    <div><div class="stat-value">{{ stats.get('emp_count', 0) }}</div><div class="stat-label">数字员工数</div></div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon red"><i class="fas fa-exclamation-triangle"></i></div>
+    <div><div class="stat-value">{{ stats.get('risk_count', 0) }}</div><div class="stat-label">高风险舆情</div></div>
+  </div>
+</div>
+
+<div class="bottom-grid">
+  <div class="panel">
+    <div class="panel-title">快捷入口</div>
+    <div>
+      <a href="/chat_assistant" class="quick-link"><i class="fas fa-robot"></i> 智能问数</a>
+      <a href="/im/main" class="quick-link"><i class="fas fa-comments"></i> 智能聊天</a>
+      <a href="/im/contacts" class="quick-link"><i class="fas fa-address-book"></i> 通讯录</a>
+      <a href="/employee_chat" class="quick-link"><i class="fas fa-user-astronaut"></i> 数字员工</a>
+      <a href="/collect" class="quick-link"><i class="fas fa-cloud-download-alt"></i> 数据采集</a>
+      <a href="/sentiment" class="quick-link"><i class="fas fa-globe"></i> 数智大屏</a>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-title">系统信息</div>
+    <div class="info-item"><span class="label">系统版本</span><span class="value">v2.0</span></div>
+    <div class="info-item"><span class="label">数据库类型</span><span class="value">{{ stats.get('db_type', 'sqlite').upper() }}</span></div>
+    <div class="info-item"><span class="label">运行端口</span><span class="value">10086</span></div>
+    <div class="info-item"><span class="label">Web框架</span><span class="value">Tornado 6.5.5</span></div>
+    <div class="info-item"><span class="label">Python版本</span><span class="value">3.12</span></div>
+  </div>
+</div>
+
+</body>
+</html>

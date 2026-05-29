@@ -1,0 +1,9 @@
+MIT 6.S081 OS https://youtu.be/J3LCzufEYt0?si=vyXiET_XS2MYf4GaV
+MIT 6.828 Operating System Engineering https://youtu.be/kDRHsNauoxk?si=rnjt1SCa_eejmHdF
+
+MIT 6.824 Distributed Systems https://youtu.be/cQP8WApzIQQ?si=DLlme8XxGWqyzYj6
+
+CMU 15-445/645 Intro to Database Systems https://youtu.be/otE2WvX3XdQ?si=evDxzDzK2rJMxP21
+CMU 15-721 Advanced Database Systems https://youtu.be/NLycrsJ1jI8?si=TrFYennF7fpJOONB
+
+UCB CS186 Introduction to Database Systems https://youtu.be/j-iq40QBJy8?si=TgpDQ4C-QmCG7vR-

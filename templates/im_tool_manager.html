@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>工具管理 - 后台管理</title>
+<link rel="stylesheet" href="{{ static_url('dist/layui/css/layui.css') }}">
+</head>
+<body style="padding:20px;">
+<div class="layui-card">
+  <div class="layui-card-header">
+    工具与数字员工管理
+    <button class="layui-btn layui-btn-xs" style="float:right;margin-left:10px;" onclick="openBindForm()">绑定员工</button>
+    <button class="layui-btn layui-btn-xs" style="float:right;" onclick="openToolForm()">添加工具</button>
+  </div>
+  <div class="layui-card-body">
+    <table id="toolTable" lay-filter="toolTable"></table>
+  </div>
+</div>
+<script type="text/html" id="toolBar">
+  <a class="layui-btn layui-btn-xs" lay-event="edit">编辑</a>
+  <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+</script>
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+var xsrf = document.cookie.match(/_xsrf=([^;]+)/)?.[1]||'';
+layui.use(['table','layer'], function(){
+    var table = layui.table, layer = layui.layer;
+    table.render({
+        elem: '#toolTable', url: '/api/admin/im/tools', page: false,
+        cols: [[
+            {field: 'id', title: 'ID', width: 60},
+            {field: 'name', title: '工具名称'},
+            {field: 'description', title: '描述'},
+            {field: 'tool_type', title: '类型', width: 90},
+            {field: 'employee_names', title: '绑定员工', width: 180},
+            {field: 'is_enabled', title: '状态', width: 70, templet: function(d){ return d.is_enabled?'<span style="color:#5fb878">启用</span>':'<span style="color:#999">禁用</span>'; }},
+            {field: 'created_at', title: '创建时间', width: 160},
+            {fixed: 'right', title: '操作', toolbar: '#toolBar', width: 140}
+        ]]
+    });
+    table.on('tool(toolTable)', function(obj){
+        if(obj.event === 'edit') openToolForm(obj.data);
+        else if(obj.event === 'del'){
+            layer.confirm('确定删除？', function(){
+                fetch('/api/admin/im/tools',{method:'DELETE',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams({id:obj.data.id}).toString()}).then(r=>r.json()).then(function(r){layer.msg(r.msg);table.reload('toolTable');});
+            });
+        }
+    });
+});
+function openToolForm(data){
+    var isEdit = !!data;
+    var html = '<div style="padding:20px;">'
+        + '<div class="layui-form-item"><label>名称</label><input id="tName" class="layui-input" value="'+(data?data.name:'')+'"></div>'
+        + '<div class="layui-form-item"><label>描述</label><input id="tDesc" class="layui-input" value="'+(data?data.description:'')+'"></div>'
+        + '<div class="layui-form-item"><label>类型</label><select id="tType" class="layui-input"><option value="function">function</option><option value="api">api</option><option value="mcp">mcp</option></select></div>'
+        + '<div class="layui-form-item"><label>配置JSON</label><textarea id="tConfig" class="layui-input" style="min-height:80px;">'+(data?data.config_json:'{}')+'</textarea></div>'
+        + '<button class="layui-btn" onclick="saveTool('+(isEdit?data.id:'null')+')">保存</button></div>';
+    layui.layer.open({title:isEdit?'编辑工具':'添加工具',content:html,area:'500px'});
+    if(data) document.getElementById('tType').value = data.tool_type;
+}
+function saveTool(id){
+    var body = {name:document.getElementById('tName').value, description:document.getElementById('tDesc').value, tool_type:document.getElementById('tType').value, config_json:document.getElementById('tConfig').value};
+    if(id) body.id = id;
+    fetch('/api/admin/im/tools',{method:id?'PUT':'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams(body).toString()}).then(r=>r.json()).then(function(r){layui.layer.msg(r.msg);layui.table.reload('toolTable');layui.layer.closeAll();});
+}
+function openBindForm(){
+    Promise.all([
+        fetch('/api/admin/im/tools').then(r=>r.json()),
+        fetch('/api/digital_employees').then(r=>r.json())
+    ]).then(function(res){
+        var tools = res[0].data || [], emps = res[1].data || [];
+        var html = '<div style="padding:20px;"><div class="layui-form-item"><label>选择工具</label><select id="bindTool" class="layui-input">';
+        tools.forEach(function(t){ html += '<option value="'+t.id+'">'+t.name+'</option>'; });
+        html += '</select></div><div class="layui-form-item"><label>选择数字员工</label><select id="bindEmp" class="layui-input">';
+        emps.forEach(function(e){ html += '<option value="'+e.id+'">'+e.name+' (@'+e.alias+')</option>'; });
+        html += '</select></div><button class="layui-btn" onclick="doBind()">绑定</button> <button class="layui-btn layui-btn-primary" onclick="doUnbind()">解绑</button></div>';
+        layui.layer.open({title:'工具与员工绑定',content:html,area:'500px'});
+    });
+}
+function doBind(){
+    var data = {action:'bind', tool_id:document.getElementById('bindTool').value, employee_id:document.getElementById('bindEmp').value};
+    fetch('/api/admin/im/tools',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams(data).toString()}).then(r=>r.json()).then(function(r){layui.layer.msg(r.msg);layui.table.reload('toolTable');});
+}
+function doUnbind(){
+    var data = {action:'unbind', tool_id:document.getElementById('bindTool').value, employee_id:document.getElementById('bindEmp').value};
+    fetch('/api/admin/im/tools',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams(data).toString()}).then(r=>r.json()).then(function(r){layui.layer.msg(r.msg);layui.table.reload('toolTable');});
+}
+</script>
+</body>
+</html>

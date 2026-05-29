@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>注册 - AI 智能瞭望与智能问数系统</title>
+<link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+<link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;background:linear-gradient(135deg,#0c0c1e 0%,#1a1a3e 30%,#0d0d2b 70%,#050510 100%);font-family:'PingFang SC','Microsoft YaHei',sans-serif;color:#e0e0e0;overflow-x:hidden;position:relative;display:flex;align-items:center;justify-content:center}
+body::before{content:'';position:fixed;top:0;left:0;width:100%;height:100%;background-image:radial-gradient(ellipse at 20% 50%,rgba(72,149,239,0.06) 0%,transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(120,80,255,0.05) 0%,transparent 50%),radial-gradient(ellipse at 50% 80%,rgba(0,200,180,0.04) 0%,transparent 50%);pointer-events:none;z-index:0}
+.form-wrapper{position:relative;z-index:1;width:420px;padding:40px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:20px;backdrop-filter:blur(20px)}
+.logo{text-align:center;margin-bottom:32px}
+.logo h1{font-size:22px;font-weight:700;background:linear-gradient(135deg,#4895ef,#7c5cfc,#00c8b4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:4px}
+.logo p{font-size:12px;color:#6b7280;margin-top:6px;letter-spacing:2px}
+.form-group{margin-bottom:20px}
+.form-group label{display:block;font-size:13px;color:#9ca3af;margin-bottom:6px;letter-spacing:1px}
+.form-group input{width:100%;padding:12px 16px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:10px;color:#e0e0e0;font-size:14px;outline:none;transition:all 0.3s}
+.form-group input:focus{border-color:rgba(72,149,239,0.5);box-shadow:0 0 20px rgba(72,149,239,0.1)}
+.form-group input::placeholder{color:#4b5563}
+.btn{width:100%;padding:14px;border:none;border-radius:10px;font-size:15px;cursor:pointer;font-weight:600;letter-spacing:2px;transition:all 0.3s;background:linear-gradient(135deg,#4895ef,#7c5cfc);color:#fff}
+.btn:hover{box-shadow:0 4px 20px rgba(72,149,239,0.3)}
+.error-msg{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.2);color:#ef4444;padding:10px 16px;border-radius:10px;font-size:13px;margin-bottom:20px;text-align:center}
+.links{text-align:center;margin-top:20px}
+.links a{color:#6b7280;text-decoration:none;font-size:13px;transition:color 0.3s}
+.links a:hover{color:#4895ef}
+</style>
+</head>
+<body>
+<div class="form-wrapper">
+  <div class="logo">
+    <h1><i class="fas fa-user-plus"></i> 注册账号</h1>
+    <p>AI 智能瞭望与智能问数系统</p>
+  </div>
+
+  {% if error %}
+  <div class="error-msg"><i class="fas fa-exclamation-circle"></i> {{ error }}</div>
+  {% end %}
+
+  <form method="post" action="/auth/register">
+    {% raw xsrf_form_html() %}
+    <div class="form-group">
+      <label>用户名</label>
+      <input type="text" name="username" placeholder="请输入用户名（至少2个字符）" required minlength="2" autofocus>
+    </div>
+    <div class="form-group">
+      <label>密码</label>
+      <input type="password" name="password" placeholder="请输入密码（至少6个字符）" required minlength="6">
+    </div>
+    <div class="form-group">
+      <label>确认密码</label>
+      <input type="password" name="password2" placeholder="请再次输入密码" required minlength="6">
+    </div>
+    <button type="submit" class="btn">注 册</button>
+  </form>
+
+  <div class="links">
+    <a href="/auth/login">已有账号？立即登录</a>
+  </div>
+</div>
+</body>
+</html>

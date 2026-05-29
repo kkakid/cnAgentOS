@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手势操作 - AI 智能瞭望与智能问数系统</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body { background: #f0f2f5; font-family: 'PingFang SC','Microsoft YaHei',sans-serif; padding: 20px; }
+        .card { background: #fff; border-radius: 8px; padding: 24px; margin-bottom: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+        .card h3 { font-size: 16px; margin-bottom: 16px; color: #333; border-left: 3px solid #3b71e8; padding-left: 10px; }
+        .control-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+        .btn-cam { padding: 14px 32px; font-size: 16px; font-weight: bold; border: none; border-radius: 8px; cursor: pointer;
+            transition: all .3s; color: #fff; letter-spacing: 2px; }
+        .btn-start { background: linear-gradient(135deg,#5fb878,#3d9140); }
+        .btn-start:hover { background: linear-gradient(135deg,#4a9a63,#2d7a30); }
+        .btn-stop { background: linear-gradient(135deg,#ff5722,#c41c00); }
+        .btn-stop:hover { background: linear-gradient(135deg,#e64a19,#a00); }
+        .btn-cam:disabled { opacity: .5; cursor: not-allowed; }
+        .status-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+        .status-badge { display: flex; align-items: center; gap: 8px; padding: 6px 16px; border-radius: 20px; font-size: 14px; }
+        .status-badge.stopped { background: #fff3f3; color: #ff5722; }
+        .status-badge.starting { background: #fff8e1; color: #f57c00; }
+        .status-badge.running { background: #e8f5e9; color: #2e7d32; }
+        .status-badge.error { background: #fce4ec; color: #c62828; }
+        .gesture-current { font-size: 28px; font-weight: bold; color: #3b71e8; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        table th { background: #f7f8fa; padding: 12px; text-align: left; border-bottom: 2px solid #e8e8e8; }
+        table td { padding: 12px; border-bottom: 1px solid #f0f0f0; }
+        table tr:hover td { background: #fafbfc; }
+        .event-log { max-height: 220px; overflow-y: auto; background: #1e1e2e; color: #a6e3a1; border-radius: 6px; padding: 16px;
+            font-family: 'Consolas','Courier New',monospace; font-size: 13px; line-height: 1.8; }
+        .event-log .ts { color: #89b4fa; margin-right: 10px; }
+        .event-log .evt { color: #fab387; }
+        .event-log .st { color: #a6adc8; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h3><i class="fas fa-power-off"></i> 摄像头控制</h3>
+    <div class="control-row">
+        <button class="btn-cam btn-start" id="btn-start" onclick="startCamera()">
+            <i class="fas fa-video"></i> 开启摄像头
+        </button>
+        <button class="btn-cam btn-stop" id="btn-stop" onclick="stopCamera()" disabled>
+            <i class="fas fa-stop-circle"></i> 关闭摄像头
+        </button>
+        <div class="status-badge stopped" id="status-badge">
+            <span id="status-icon"><i class="fas fa-circle"></i></span>
+            <span id="status-text">摄像头未启动</span>
+        </div>
+    </div>
+    <div id="error-detail" style="margin-top:14px;padding:12px 16px;background:#fff3f3;border-left:3px solid #ff5722;border-radius:4px;color:#c62828;font-size:13px;line-height:1.7;display:none;"></div>
+</div>
+
+<div class="card">
+    <h3><i class="fas fa-hand-paper"></i> 当前手势</h3>
+    <div class="status-row">
+        <span>检测到：</span>
+        <span class="gesture-current" id="gesture-now">--</span>
+        <span style="color:#999;">| 最近事件：</span>
+        <span id="last-event" style="color:#3b71e8;font-weight:bold;">--</span>
+    </div>
+</div>
+
+<div class="card">
+    <h3><i class="fas fa-exchange-alt"></i> 手势 → 功能映射</h3>
+    <table>
+        <thead><tr><th>手势</th><th>事件 ID</th><th>系统行为</th></tr></thead>
+        <tbody>
+            <tr><td><b>手左滑</b> 👈</td><td>EVENT_SWIPE_LEFT</td><td>切换到上一个功能模块</td></tr>
+            <tr><td><b>手右滑</b> 👉</td><td>EVENT_SWIPE_RIGHT</td><td>切换到下一个功能模块</td></tr>
+            <tr><td><b>双指捏合</b> 🤏</td><td>EVENT_GO_BACK</td><td>返回上一级页面</td></tr>
+            <tr><td><b>手向下拉</b> 👇</td><td>EVENT_PULL_REFRESH</td><td>刷新当前页面数据</td></tr>
+            <tr><td><b>OK手势</b> 👌</td><td>EVENT_GLOBAL_SEARCH</td><td>唤起全局搜索弹窗</td></tr>
+            <tr><td><b>V字手势</b> ✌</td><td>EVENT_VOICE_INPUT</td><td>触发语音输入</td></tr>
+            <tr><td><b>五指张开</b> 🖐</td><td>EVENT_DASHBOARD</td><td>跳转控制台</td></tr>
+            <tr><td><b>握拳 0.5s</b> ✊</td><td>EVENT_CLOSE_CAMERA</td><td>关闭摄像头</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h3><i class="fas fa-terminal"></i> 实时事件日志</h3>
+    <div class="event-log" id="event-log">
+        <div>等待摄像头启动...</div>
+    </div>
+</div>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+(function(){
+    var ws = null;
+    var $start = document.getElementById('btn-start');
+    var $stop = document.getElementById('btn-stop');
+    var $badge = document.getElementById('status-badge');
+    var $sicon = document.getElementById('status-icon');
+    var $stext = document.getElementById('status-text');
+    var $gestNow = document.getElementById('gesture-now');
+    var $lastEvt = document.getElementById('last-event');
+    var $log = document.getElementById('event-log');
+    var currentStatus = 'stopped';
+
+    function addLog(msg, cls) {
+        var d = new Date();
+        var ts = [d.getHours(), d.getMinutes(), d.getSeconds()].map(function(n){ return n.toString().padStart(2,'0'); }).join(':');
+        var div = document.createElement('div');
+        div.innerHTML = '<span class="ts">[' + ts + ']</span> <span class="' + (cls||'st') + '">' + msg + '</span>';
+        $log.insertBefore(div, $log.firstChild);
+        if ($log.children.length > 40) $log.removeChild($log.lastChild);
+    }
+
+    var $errDetail = document.getElementById('error-detail');
+
+    function setStatus(status, msg) {
+        currentStatus = status;
+        $badge.className = 'status-badge ' + status;
+        $stext.textContent = msg;
+        if (status === 'running') {
+            $sicon.innerHTML = '<i class="fas fa-check-circle"></i>';
+            $start.disabled = true; $start.innerHTML = '<i class="fas fa-video"></i> 运行中';
+            $stop.disabled = false;
+            $errDetail.style.display = 'none';
+        } else if (status === 'starting') {
+            $sicon.innerHTML = '<i class="fas fa-spinner fa-pulse"></i>';
+            $start.disabled = true; $start.innerHTML = '<i class="fas fa-spinner fa-pulse"></i> 启动中...';
+            $stop.disabled = false;
+            $errDetail.style.display = 'none';
+        } else if (status === 'error') {
+            $sicon.innerHTML = '<i class="fas fa-exclamation-triangle"></i>';
+            $start.disabled = false; $start.innerHTML = '<i class="fas fa-redo-alt"></i> 重试连接';
+            $start.className = 'btn-cam btn-stop';
+            $stop.disabled = true;
+            $errDetail.textContent = msg;
+            $errDetail.style.display = 'block';
+        } else {
+            $sicon.innerHTML = '<i class="fas fa-circle"></i>';
+            $start.disabled = false; $start.innerHTML = '<i class="fas fa-video"></i> 开启摄像头';
+            $start.className = 'btn-cam btn-start';
+            $stop.disabled = true;
+            $errDetail.style.display = 'none';
+        }
+    }
+
+    window.startCamera = function() {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({cmd: 'start_camera'}));
+            setStatus('starting', '正在启动摄像头...');
+            addLog('发送启动指令', 'st');
+        }
+    };
+
+    window.stopCamera = function() {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({cmd: 'stop_camera'}));
+            addLog('发送关闭指令', 'st');
+        }
+    };
+
+    function handleGesture(action) {
+        switch(action) {
+            case 'EVENT_SWIPE_LEFT':
+                if (location.pathname === '/im/main') location.href = '/chat_assistant';
+                else if (location.pathname === '/sentiment') location.href = '/im/main';
+                else history.back();
+                break;
+            case 'EVENT_SWIPE_RIGHT':
+                if (location.pathname === '/chat_assistant') location.href = '/im/main';
+                else if (location.pathname === '/im/main') location.href = '/sentiment';
+                break;
+            case 'EVENT_GO_BACK':
+                if (document.referrer && document.referrer.includes(location.host)) history.back();
+                else location.href = '/';
+                break;
+            case 'EVENT_PULL_REFRESH':
+                location.reload();
+                break;
+            case 'EVENT_GLOBAL_SEARCH':
+                if (window.CNAgentOS && window.CNAgentOS.gesture) {
+                    window.CNAgentOS.gesture.onTripleTap(function(){});
+                }
+                var ov = document.createElement('div');
+                ov.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);z-index:99999;display:flex;align-items:center;justify-content:center';
+                ov.innerHTML = '<div style=\"background:#1e1e2e;border-radius:16px;padding:32px;width:500px;max-width:90%\"><h3 style=\"color:#e0e0e0;margin:0 0 16px\">全局搜索</h3><input id=\"gs-input\" type=\"text\" placeholder=\"搜索用户、群组、数据...\" style=\"width:100%;padding:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;color:#e0e0e0;font-size:16px;outline:none\" autofocus></div>';
+                document.body.appendChild(ov);
+                ov.addEventListener('click',function(e){if(e.target===ov)ov.remove()});
+                document.getElementById('gs-input').addEventListener('keydown',function(e){if(e.key==='Escape')ov.remove()});
+                break;
+            case 'EVENT_VOICE_INPUT':
+                if (window.CNAgentOS && window.CNAgentOS.voice) {
+                    var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                    if (SpeechRecognition) {
+                        var rec = new SpeechRecognition();
+                        rec.lang = 'zh-CN';
+                        rec.interimResults = false;
+                        rec.onresult = function(e) {
+                            var text = e.results[0][0].transcript;
+                            window.CNAgentOS.voice.speak('你说的是：' + text);
+                        };
+                        rec.start();
+                        addLog('语音识别已启动', 'evt');
+                    } else {
+                        window.CNAgentOS.voice.speak('浏览器不支持语音识别');
+                    }
+                }
+                break;
+            case 'EVENT_DASHBOARD':
+                location.href = '/';
+                break;
+        }
+    }
+
+    function connect() {
+        var url = (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/gesture_ws';
+        ws = new WebSocket(url);
+        ws.onopen = function() { addLog('WebSocket 已连接', 'st'); };
+        ws.onmessage = function(e) {
+            var d = JSON.parse(e.data);
+            switch (d.type) {
+                case 'camera_status':
+                    setStatus(d.status, d.message);
+                    addLog('摄像头: ' + d.message, d.status === 'error' ? 'evt' : 'st');
+                    break;
+                case 'fatal':
+                    setStatus('error', d.message);
+                    addLog('致命: ' + d.message, 'evt');
+                    break;
+                case 'error':
+                    setStatus('error', d.message);
+                    addLog('错误: ' + d.message, 'evt');
+                    break;
+                case 'gesture_event':
+                    $gestNow.textContent = d.gesture;
+                    $lastEvt.textContent = d.action;
+                    addLog('手势触发: ' + d.gesture + ' > ' + d.action, 'evt');
+                    handleGesture(d.action);
+                    break;
+                case 'gesture_state':
+                    $gestNow.textContent = d.gesture;
+                    addLog('状态: ' + d.gesture, 'st');
+                    break;
+            }
+        };
+        ws.onclose = function() {
+            setStatus('stopped', 'WebSocket 已断开');
+            addLog('WebSocket 断开，3秒后重连', 'evt');
+            setTimeout(connect, 3000);
+        };
+        ws.onerror = function() { ws.close(); };
+    }
+
+    connect();
+})();
+</script>
+</body>
+</html>
