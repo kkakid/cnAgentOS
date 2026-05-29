@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>通讯录 - 智能聊天</title>
+<link rel="stylesheet" href="{{ static_url('dist/layui/css/layui.css') }}">
+<link rel="stylesheet" href="{{ static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css') }}">
+<link rel="stylesheet" href="{{ static_url('css/im.css') }}">
+<style>
+.contacts-container { max-width: 800px; margin: 0 auto; padding: 20px; height: 100vh; overflow-y: auto; background: #0c0c1e; color: #e0e0e0; }
+.contacts-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.contacts-header h2 { font-size: 20px; margin: 0; }
+.contacts-header a { color: #4895ef; text-decoration: none; font-size: 13px; }
+.search-box { margin-bottom: 20px; position: relative; }
+.search-box input { width: 100%; padding: 10px 40px 10px 14px; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; color: #e0e0e0; font-size: 14px; outline: none; }
+.search-box i { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #6b7280; }
+.search-results { position: absolute; top: 100%; left: 0; right: 0; background: rgba(30,30,46,0.98); border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; z-index: 100; display: none; }
+.search-results.show { display: block; }
+.search-result-item { padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; border-bottom: 1px solid rgba(255,255,255,0.04); }
+.search-result-item:hover { background: rgba(72,149,239,0.08); }
+.search-result-item .s-avatar { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg,#4895ef,#7c5cfc); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: 14px; flex-shrink: 0; }
+.section-title { font-size: 13px; color: #6b7280; margin: 16px 0 8px; padding-left: 4px; }
+.contact-item { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
+.contact-item:hover { background: rgba(255,255,255,0.03); }
+.contact-item .c-avatar { width: 40px; height: 40px; border-radius: 6px; background: linear-gradient(135deg,#4895ef,#7c5cfc); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #fff; font-size: 15px; flex-shrink: 0; }
+.contact-item .c-info { flex: 1; min-width: 0; }
+.contact-item .c-name { font-size: 14px; }
+.contact-item .c-remark { font-size: 11px; color: #6b7280; }
+.contact-item .c-actions { display: flex; gap: 8px; }
+.contact-item .c-actions button { padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
+.btn-chat { background: rgba(72,149,239,0.15); color: #4895ef; }
+.btn-chat:hover { background: rgba(72,149,239,0.25); }
+.btn-delete { background: rgba(239,68,68,0.1); color: #ef4444; }
+.btn-delete:hover { background: rgba(239,68,68,0.2); }
+.pending-item { display: flex; align-items: center; gap: 10px; padding: 8px 4px; }
+.pending-item .btn-accept { background: rgba(72,149,239,0.15); color: #4895ef; padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; }
+.pending-item .btn-reject { background: rgba(239,68,68,0.1); color: #ef4444; padding: 4px 12px; border: none; border-radius: 4px; cursor: pointer; font-size: 12px; margin-left: 6px; }
+.create-group-btn { margin: 16px 0; padding: 10px 20px; background: linear-gradient(135deg,#4895ef,#7c5cfc); border: none; border-radius: 8px; color: #fff; cursor: pointer; font-size: 14px; width: 100%; }
+.modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 1000; align-items: center; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal-box { background: #1e1e2e; border-radius: 16px; padding: 24px; width: 420px; max-width: 90%; }
+.modal-box h3 { margin: 0 0 16px; font-size: 16px; }
+.modal-box input { width: 100%; padding: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; color: #e0e0e0; margin-bottom: 12px; outline: none; }
+.modal-box .member-list { max-height: 200px; overflow-y: auto; margin-bottom: 12px; }
+.modal-box .member-item { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.modal-box .member-item input[type=checkbox] { width: auto; margin: 0; }
+.modal-box .btn-row { display: flex; gap: 8px; justify-content: flex-end; }
+.modal-box .btn-row button { padding: 8px 20px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.btn-primary { background: linear-gradient(135deg,#4895ef,#7c5cfc); color: #fff; }
+.btn-cancel { background: rgba(255,255,255,0.08); color: #ccc; }
+</style>
+</head>
+<body>
+<div class="contacts-container">
+  <div class="contacts-header">
+    <a href="/im/main"><i class="fas fa-arrow-left"></i> 返回聊天</a>
+    <h2>通讯录</h2>
+  </div>
+
+  <div class="search-box">
+    <input type="text" id="searchInput" placeholder="搜索用户，添加好友...">
+    <i class="fas fa-search"></i>
+    <div class="search-results" id="searchResults"></div>
+  </div>
+
+  <div id="pendingSection" style="display:none;">
+    <div class="section-title">待处理的好友请求</div>
+    <div id="pendingList"></div>
+  </div>
+
+  <div class="section-title">我的好友</div>
+  <div id="contactList"></div>
+
+  <button class="create-group-btn" onclick="showCreateGroupModal()">
+    <i class="fas fa-users"></i> 创建群聊
+  </button>
+</div>
+
+<div class="modal-overlay" id="groupModal">
+  <div class="modal-box">
+    <h3>创建群聊</h3>
+    <input type="text" id="groupNameInput" placeholder="请输入群名称">
+    <div class="section-title">选择成员</div>
+    <div class="member-list" id="memberList"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="hideCreateGroupModal()">取消</button>
+      <button class="btn-primary" onclick="createGroup()">创建</button>
+    </div>
+  </div>
+</div>
+
+<script>
+var xsrfToken = document.cookie.match(/_xsrf=([^;]+)/)?.[1] || '';
+
+function api(method, url, body) {
+    return fetch(url, {
+        method: method,
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+            'X-XSRFToken': xsrfToken
+        },
+        body: body ? new URLSearchParams(body).toString() : undefined
+    }).then(r => r.json());
+}
+
+function loadContacts() {
+    api('GET', '/api/im/contacts').then(function(res) {
+        var list = document.getElementById('contactList');
+        list.innerHTML = '';
+        if (res.data && res.data.length > 0) {
+            res.data.forEach(function(c) {
+                var div = document.createElement('div');
+                div.className = 'contact-item';
+                div.innerHTML = '<div class="c-avatar">' + (c.username||'?')[0].toUpperCase() + '</div>'
+                    + '<div class="c-info"><div class="c-name">' + (c.remark || c.username) + '</div>'
+                    + (c.remark ? '<div class="c-remark">用户名: ' + c.username + '</div>' : '') + '</div>'
+                    + '<div class="c-actions">'
+                    + '<button class="btn-chat" onclick="chatWith(' + c.contact_id + ')"><i class="fas fa-comment"></i> 聊天</button>'
+                    + '<button class="btn-delete" onclick="removeContact(' + c.contact_id + ')"><i class="fas fa-trash"></i></button>'
+                    + '</div>';
+                list.appendChild(div);
+            });
+        } else {
+            list.innerHTML = '<p style="color:#6b7280;text-align:center;padding:40px;">暂无好友，快去搜索添加吧</p>';
+        }
+    });
+
+    api('GET', '/api/im/contacts?action=pending').then(function(res) {
+        var section = document.getElementById('pendingSection');
+        var list = document.getElementById('pendingList');
+        if (res.data && res.data.length > 0) {
+            section.style.display = 'block';
+            list.innerHTML = '';
+            res.data.forEach(function(r) {
+                var div = document.createElement('div');
+                div.className = 'pending-item';
+                div.innerHTML = '<span style="flex:1">' + r.username + ' 请求添加你为好友</span>'
+                    + '<button class="btn-accept" onclick="handleRequest(\'accept\',' + r.user_id + ')">接受</button>'
+                    + '<button class="btn-reject" onclick="handleRequest(\'reject\',' + r.user_id + ')">拒绝</button>';
+                list.appendChild(div);
+            });
+        } else {
+            section.style.display = 'none';
+        }
+    });
+}
+
+var searchTimer;
+document.getElementById('searchInput').addEventListener('input', function() {
+    clearTimeout(searchTimer);
+    var keyword = this.value.trim();
+    if (keyword.length < 1) {
+        document.getElementById('searchResults').classList.remove('show');
+        return;
+    }
+    searchTimer = setTimeout(function() {
+        api('GET', '/api/im/contacts?action=search&keyword=' + encodeURIComponent(keyword)).then(function(res) {
+            var el = document.getElementById('searchResults');
+            el.innerHTML = '';
+            if (res.data && res.data.length > 0) {
+                res.data.forEach(function(u) {
+                    var div = document.createElement('div');
+                    div.className = 'search-result-item';
+                    div.innerHTML = '<div class="s-avatar">' + u.username[0].toUpperCase() + '</div>'
+                        + '<span style="flex:1">' + u.username + '</span>'
+                        + '<button style="padding:4px 12px;background:rgba(72,149,239,0.15);color:#4895ef;border:none;border-radius:4px;cursor:pointer;font-size:12px;">添加</button>';
+                    div.querySelector('button').addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        addFriend(u.id);
+                    });
+                    el.appendChild(div);
+                });
+                el.classList.add('show');
+            } else {
+                el.innerHTML = '<div style="padding:12px;color:#6b7280;">未找到用户</div>';
+                el.classList.add('show');
+            }
+        });
+    }, 300);
+});
+
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('.search-box')) {
+        document.getElementById('searchResults').classList.remove('show');
+    }
+});
+
+function addFriend(userId) {
+    api('POST', '/api/im/contacts', { contact_id: userId }).then(function(res) {
+        alert(res.msg || '已发送好友请求');
+        loadContacts();
+    });
+}
+
+function handleRequest(action, userId) {
+    api('PUT', '/api/im/contacts', { action: action, contact_id: userId }).then(function(res) {
+        alert(res.msg);
+        loadContacts();
+    });
+}
+
+function removeContact(contactId) {
+    if (!confirm('确定删除该好友？')) return;
+    api('DELETE', '/api/im/contacts', { contact_id: contactId }).then(function(res) {
+        alert(res.msg);
+        loadContacts();
+    });
+}
+
+function chatWith(userId) {
+    api('POST', '/api/im/conversations', { type: 'private', target_user_id: userId }).then(function(res) {
+        if (res.code === 0) {
+            window.location.href = '/im/main?conv=' + res.conv_id;
+        } else {
+            alert(res.msg);
+        }
+    });
+}
+
+function showCreateGroupModal() {
+    document.getElementById('groupModal').classList.add('show');
+    api('GET', '/api/im/contacts').then(function(res) {
+        var list = document.getElementById('memberList');
+        list.innerHTML = '';
+        if (res.data) {
+            res.data.forEach(function(c) {
+                var div = document.createElement('div');
+                div.className = 'member-item';
+                div.innerHTML = '<input type="checkbox" value="' + c.contact_id + '" id="mem_' + c.contact_id + '">'
+                    + '<label for="mem_' + c.contact_id + '">' + (c.remark || c.username) + '</label>';
+                list.appendChild(div);
+            });
+        }
+    });
+}
+
+function hideCreateGroupModal() {
+    document.getElementById('groupModal').classList.remove('show');
+}
+
+function createGroup() {
+    var name = document.getElementById('groupNameInput').value.trim();
+    if (!name) { alert('请输入群名称'); return; }
+    var checks = document.querySelectorAll('#memberList input:checked');
+    if (checks.length < 2) { alert('请至少选择2位好友'); return; }
+    var ids = Array.from(checks).map(function(cb) { return cb.value; }).join(',');
+    api('POST', '/api/im/conversations', { type: 'group', name: name, member_ids: ids }).then(function(res) {
+        if (res.code === 0) {
+            window.location.href = '/im/main?conv=' + res.conv_id;
+        } else {
+            alert(res.msg);
+        }
+    });
+}
+
+loadContacts();
+</script>
+</body>
+</html>

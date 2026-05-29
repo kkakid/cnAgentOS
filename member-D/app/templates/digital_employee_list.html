@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>数字员工管理</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body { padding: 20px; background-color: #f2f2f2; }
+        .layui-card { margin-bottom: 15px; }
+        .type-ai { color: #7c5cfc; font-weight: 600; }
+        .type-api { color: #00c8b4; font-weight: 600; }
+        .field-group { display: none; }
+        .field-group.active { display: block; }
+    </style>
+</head>
+<body>
+
+<div class="layui-card">
+    <div class="layui-card-header">
+        <i class="fas fa-user-tie"></i> 数字员工管理
+    </div>
+    <div class="layui-card-body">
+        <table class="layui-hide" id="empTable" lay-filter="empTableFilter"></table>
+
+        <script type="text/html" id="toolbarDemo">
+            <div class="layui-btn-container">
+                <button class="layui-btn layui-btn-sm layui-btn-normal" lay-event="add">
+                    <i class="fas fa-plus"></i> 新增数字员工
+                </button>
+            </div>
+        </script>
+
+        <script type="text/html" id="rowBarDemo">
+            {% raw '{{# if(d.is_enabled === 1) { }}' %}
+                <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
+                <a class="layui-btn layui-btn-xs layui-btn-warm" lay-event="toggle"><i class="fas fa-eye-slash"></i> 禁用</a>
+            {% raw '{{# } else { }}' %}
+                <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="toggle"><i class="fas fa-eye"></i> 启用</a>
+            {% raw '{{# } }}' %}
+            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+        </script>
+    </div>
+</div>
+
+<form class="layui-form" id="empForm" style="display:none; padding:15px 20px 0 0; max-height:550px; overflow-y:auto;" lay-filter="empFormFilter">
+    <input type="hidden" name="id" id="empId">
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">员工名称</label>
+        <div class="layui-input-block">
+            <input type="text" name="name" required lay-verify="required" placeholder="如: 川小农" class="layui-input">
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">别名 @</label>
+        <div class="layui-input-block">
+            <input type="text" name="alias" required lay-verify="required" placeholder="用户通过@别名调用, 如: 川小农" class="layui-input">
+            <div class="layui-form-mid layui-word-aux">用户通过 @别名 调用该数字员工</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">员工类型</label>
+        <div class="layui-input-block">
+            <select name="emp_type" lay-filter="typeChange" id="empTypeSelect">
+                <option value="AI">AI类型</option>
+                <option value="api">普通类型</option>
+            </select>
+            <div class="layui-form-mid layui-word-aux">AI类型=大模型对话 / 普通类型=调用API接口</div>
+        </div>
+    </div>
+
+    <div class="layui-form-item layui-form-text">
+        <label class="layui-form-label">说明</label>
+        <div class="layui-input-block">
+            <textarea name="description" placeholder="描述该数字员工的功能和用途" class="layui-textarea" rows="2"></textarea>
+        </div>
+    </div>
+
+    <div id="aiFields" class="field-group active">
+        <div class="layui-form-item">
+            <label class="layui-form-label">关联模型</label>
+            <div class="layui-input-block">
+                <select name="model_id" id="modelSelect">
+                    <option value="">请选择AI模型</option>
+                </select>
+            </div>
+        </div>
+        <div class="layui-form-item layui-form-text">
+            <label class="layui-form-label">提示词</label>
+            <div class="layui-input-block">
+                <textarea name="prompt" placeholder="系统提示词, 定义AI助手的行为和角色" class="layui-textarea" rows="4"></textarea>
+                <div class="layui-form-mid layui-word-aux">定义数字员工的行为、角色和回答风格</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="apiFields" class="field-group">
+        <div class="layui-form-item">
+            <label class="layui-form-label">关联API</label>
+            <div class="layui-input-block">
+                <select name="api_config_id" id="apiConfigSelect">
+                    <option value="">请选择API接口</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="layui-form-item">
+        <label class="layui-form-label">排序</label>
+        <div class="layui-input-block">
+            <input type="number" name="sort_order" value="0" class="layui-input" style="width:100px;">
+        </div>
+    </div>
+    <button lay-submit lay-filter="submitEmp" id="submitBtn" style="display:none;"></button>
+</form>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+function getCookie(name) {
+    var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
+    return r ? r[1] : undefined;
+}
+
+layui.use(['table', 'form', 'layer', 'jquery'], function(){
+    var table = layui.table;
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+
+    $.ajaxSetup({
+        beforeSend: function(jqXHR, settings) {
+            var type = settings.type.toUpperCase();
+            if (type !== 'GET' && type !== 'HEAD' && type !== 'OPTIONS') {
+                jqXHR.setRequestHeader("X-XSRFToken", getCookie("_xsrf"));
+            }
+        }
+    });
+
+    table.render({
+        elem: '#empTable'
+        ,url: '/api/digital_employees'
+        ,toolbar: '#toolbarDemo'
+        ,page: true
+        ,cols: [[
+            {field: 'id', title: 'ID', width: 60}
+            ,{field: 'name', title: '名称', width: 100}
+            ,{field: 'alias', title: '别名', width: 100, templet: function(d){ return '<code>@' + d.alias + '</code>'; }}
+            ,{field: 'emp_type', title: '类型', width: 90, templet: function(d){
+                return d.emp_type === 'AI'
+                    ? '<span class="type-ai"><i class="fas fa-brain"></i> AI</span>'
+                    : '<span class="type-api"><i class="fas fa-plug"></i> API</span>';
+            }}
+            ,{field: 'description', title: '说明', templet: function(d){ return (d.description || '').substring(0, 50); }}
+            ,{field: 'model_name', title: '关联模型/API', width: 140, templet: function(d){
+                return d.model_name || d.api_config_name || '-';
+            }}
+            ,{field: 'is_enabled', title: '状态', width: 80, templet: function(d){
+                return d.is_enabled === 1 ? '<span class="layui-badge layui-bg-green">启用</span>' : '<span class="layui-badge layui-bg-gray">禁用</span>';
+            }}
+            ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 180}
+        ]]
+    });
+
+    table.on('toolbar(empTableFilter)', function(obj){
+        if(obj.event === 'add') openEmpForm('新增数字员工');
+    });
+
+    table.on('tool(empTableFilter)', function(obj){
+        var data = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定要删除数字员工 [' + data.name + '] 吗？', function(index){
+                $.ajax({
+                    url: '/api/digital_employees', type: 'DELETE', data: {id: data.id},
+                    success: function(res){
+                        if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('empTable'); }
+                        layer.close(index);
+                    }
+                });
+            });
+        } else if(obj.event === 'edit'){
+            openEmpForm('编辑数字员工', data);
+        } else if(obj.event === 'toggle'){
+            $.ajax({
+                url: '/api/digital_employee_toggle', type: 'POST', data: {id: data.id},
+                success: function(res){
+                    if(res.code === 0){ layer.msg(res.msg, {icon:1}); table.reload('empTable'); }
+                }
+            });
+        }
+    });
+
+    function openEmpForm(title, data) {
+        var isEdit = !!data;
+        $('#empForm')[0].reset();
+        $('#empId').val('');
+
+        if(isEdit){
+            form.val('empFormFilter', {
+                "id": data.id, "name": data.name, "alias": data.alias,
+                "emp_type": data.emp_type, "description": data.description || "",
+                "model_id": data.model_id ? String(data.model_id) : "",
+                "prompt": data.prompt || "",
+                "api_config_id": data.api_config_id ? String(data.api_config_id) : "",
+                "sort_order": data.sort_order
+            });
+            // Show correct field group
+            toggleTypeFields(data.emp_type);
+            $('#empTypeSelect').val(data.emp_type);
+        } else {
+            form.val('empFormFilter', {
+                "emp_type": "AI", "prompt": "你是一个有用的AI助手。请用中文回答用户的问题。"
+            });
+            toggleTypeFields('AI');
+            $('#empTypeSelect').val('AI');
+        }
+        form.render();
+
+        layer.open({
+            type: 1, title: title, area: ['700px', '550px'], content: $('#empForm'),
+            btn: ['确定', '取消'],
+            yes: function(index){ $('#submitBtn').click(); },
+            btn2: function(index){ layer.close(index); }
+        });
+    }
+
+    function toggleTypeFields(type) {
+        if (type === 'AI') {
+            $('#aiFields').addClass('active'); $('#apiFields').removeClass('active');
+        } else {
+            $('#aiFields').removeClass('active'); $('#apiFields').addClass('active');
+        }
+    }
+
+    form.on('select(typeChange)', function(data){
+        toggleTypeFields(data.value);
+    });
+
+    form.on('submit(submitEmp)', function(data){
+        var field = data.field;
+        var type = field.id ? 'PUT' : 'POST';
+        $.ajax({
+            url: '/api/digital_employees', type: type, data: field,
+            success: function(res){
+                if(res.code === 0){ layer.closeAll('page'); layer.msg(res.msg, {icon:1}); table.reload('empTable'); }
+                else { layer.msg(res.msg, {icon:2}); }
+            }
+        });
+        return false;
+    });
+
+    // Load model and API config dropdowns
+    $.get('/api/models?page=1&limit=100', function(res){
+        if(res.code === 0 && res.data){
+            var opts = '<option value="">请选择AI模型</option>';
+            res.data.forEach(function(m){ opts += '<option value="'+m.id+'">'+m.name+'</option>'; });
+            $('#modelSelect').html(opts);
+            form.render('select');
+        }
+    });
+    $.get('/api/api_configs?page=1&limit=100', function(res){
+        if(res.code === 0 && res.data){
+            var opts = '<option value="">请选择API接口</option>';
+            res.data.forEach(function(c){ opts += '<option value="'+c.id+'">'+c.name+'</option>'; });
+            $('#apiConfigSelect').html(opts);
+            form.render('select');
+        }
+    });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>操作日志 - 后台管理</title>
+<link rel="stylesheet" href="{{ static_url('dist/layui/css/layui.css') }}">
+</head>
+<body style="padding:20px;">
+<div class="layui-card">
+  <div class="layui-card-header">操作日志审计</div>
+  <div class="layui-card-body">
+    <table id="logTable" lay-filter="logTable"></table>
+  </div>
+</div>
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+layui.use('table', function(){
+    layui.table.render({
+        elem: '#logTable', url: '/api/admin/audit_logs', page: true,
+        cols: [[
+            {field: 'id', title: 'ID', width: 60},
+            {field: 'username', title: '操作用户', width: 100},
+            {field: 'action', title: '操作类型', width: 100},
+            {field: 'target_type', title: '目标类型', width: 100},
+            {field: 'target_id', title: '目标ID', width: 80},
+            {field: 'detail', title: '详情', width: 200},
+            {field: 'ip_address', title: 'IP地址', width: 130},
+            {field: 'created_at', title: '操作时间', width: 170}
+        ]]
+    });
+});
+</script>
+</body>
+</html>

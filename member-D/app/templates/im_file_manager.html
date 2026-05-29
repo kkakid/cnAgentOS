@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><title>文件管理 - 后台管理</title>
+<link rel="stylesheet" href="{{ static_url('dist/layui/css/layui.css') }}">
+</head>
+<body style="padding:20px;">
+<div class="layui-card">
+  <div class="layui-card-header">
+    文件管理
+    <button class="layui-btn layui-btn-xs layui-btn-warm" style="float:right;margin-left:10px;" onclick="cleanOrphan()">清理孤立文件</button>
+    <button class="layui-btn layui-btn-xs" style="float:right;" onclick="checkDup()">检测重复文件</button>
+  </div>
+  <div class="layui-card-body">
+    <table id="fileTable" lay-filter="fileTable"></table>
+  </div>
+</div>
+<script type="text/html" id="fileBar">
+  <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="del">删除</a>
+</script>
+<script src="{{ static_url('dist/layui/layui.js') }}"></script>
+<script>
+var xsrf = document.cookie.match(/_xsrf=([^;]+)/)?.[1]||'';
+layui.use('table', function(){
+    var table = layui.table;
+    table.render({
+        elem: '#fileTable', url: '/api/admin/im/files', page: true,
+        cols: [[
+            {field: 'id', title: 'ID', width: 60},
+            {field: 'original_name', title: '文件名'},
+            {field: 'file_size', title: '大小', width: 100, templet: function(d){
+                var s = d.file_size || 0;
+                if(s<1024) return s+'B';
+                if(s<1048576) return (s/1024).toFixed(1)+'KB';
+                return (s/1048576).toFixed(1)+'MB';
+            }},
+            {field: 'mime_type', title: '类型', width: 100},
+            {field: 'uploader_name', title: '上传者', width: 100},
+            {field: 'md5_hash', title: 'MD5', width: 120, templet: function(d){ return (d.md5_hash||'').substring(0,12)+'...'; }},
+            {field: 'ref_count', title: '引用计数', width: 90},
+            {field: 'created_at', title: '上传时间', width: 160},
+            {fixed: 'right', title: '操作', toolbar: '#fileBar', width: 80}
+        ]]
+    });
+    table.on('tool(fileTable)', function(obj){
+        if(obj.event === 'del'){
+            layer.confirm('确定删除该文件？', function(){
+                fetch('/api/admin/im/files',{method:'DELETE',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams({id:obj.data.id}).toString()}).then(r=>r.json()).then(function(r){layer.msg(r.msg);table.reload('fileTable');});
+            });
+        }
+    });
+});
+function checkDup(){
+    fetch('/api/admin/im/files?action=duplicates').then(r=>r.json()).then(function(res){
+        if(res.data && res.data.length>0){
+            var html = '<table class="layui-table"><tr><th>MD5</th><th>重复次数</th><th>文件名</th></tr>';
+            res.data.forEach(function(d){ html += '<tr><td>'+(d.md5_hash||'').substring(0,16)+'</td><td>'+d.cnt+'</td><td>'+d.names+'</td></tr>'; });
+            html += '</table>';
+            layui.layer.open({title:'重复文件检测', content: html, area: ['600px','400px']});
+        } else { layui.layer.msg('未发现重复文件'); }
+    });
+}
+function cleanOrphan(){
+    layui.layer.confirm('确定清理孤立文件？', function(){
+        fetch('/api/admin/im/files',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:new URLSearchParams({action:'cleanup'}).toString()}).then(r=>r.json()).then(function(r){layui.layer.msg(r.msg);layui.table.reload('fileTable');});
+    });
+}
+</script>
+</body>
+</html>

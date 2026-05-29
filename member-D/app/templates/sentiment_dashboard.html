@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数智大屏 - 智慧舆情</title>
+<script src="{{ static_url('lib/echarts/echarts.min.js') }}"></script>
+<script src="{{ static_url('lib/echarts/echarts-wordcloud.min.js') }}"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000a18;color:#e0f0ff;font-family:'PingFang SC','Microsoft YaHei',sans-serif;overflow:hidden;height:100vh}
+
+#globe-container{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0;cursor:grab}
+#globe-container:active{cursor:grabbing}
+#overlay-layer{position:absolute;top:0;left:0;width:100%;height:100%;z-index:1;pointer-events:none}
+
+.header{position:absolute;top:0;left:0;right:0;z-index:10;background:linear-gradient(180deg,rgba(0,12,28,0.95) 0%,rgba(0,12,28,0.5) 80%,transparent 100%);padding:8px 20px 16px;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.header-title{font-size:16px;font-weight:700;color:#e0f0ff;letter-spacing:3px;text-shadow:0 0 14px rgba(72,149,239,0.5)}
+.header-time{color:#7eb8da;font-size:11px;letter-spacing:2px;font-family:Consolas,monospace}
+
+.controls{position:absolute;top:60px;left:20px;z-index:10;display:flex;gap:6px}
+.controls button{padding:5px 12px;background:rgba(5,15,35,0.7);border:1px solid rgba(72,149,239,0.15);border-radius:4px;color:#7eb8da;cursor:pointer;font-size:10px;letter-spacing:1px;transition:all 0.2s}
+.controls button:hover{color:#e0f0ff;border-color:#4895ef;background:rgba(72,149,239,0.1)}
+.controls button.active{background:rgba(72,149,239,0.2);color:#e0f0ff;border-color:#4895ef}
+
+.hot-panel{position:absolute;right:10px;top:60px;z-index:10;width:220px;background:rgba(5,15,35,0.8);backdrop-filter:blur(12px);border:1px solid rgba(72,149,239,0.16);border-radius:8px;padding:12px;max-height:calc(100% - 120px);overflow-y:auto}
+.hot-panel::-webkit-scrollbar{width:3px}
+.hot-panel::-webkit-scrollbar-thumb{background:rgba(72,149,239,0.2);border-radius:2px}
+.hot-title{font-size:12px;color:#e0f0ff;font-weight:600;margin-bottom:8px;letter-spacing:1px;display:flex;align-items:center;gap:5px}
+.hot-title::before{content:'';width:3px;height:10px;background:#ff6b6b;border-radius:2px}
+.hot-item{padding:7px 8px;margin-bottom:4px;border-radius:5px;background:rgba(72,149,239,0.04);border-left:2px solid rgba(72,149,239,0.2);cursor:pointer;transition:all 0.25s}
+.hot-item:hover{background:rgba(72,149,239,0.12);border-left-color:#4895ef;transform:translateX(2px)}
+.hot-item-title{color:#c8dff6;font-size:10px;font-weight:500;line-height:1.3}
+.hot-item-meta{color:#507090;font-size:8px;margin-top:2px;display:flex;justify-content:space-between}
+.hot-item-tag{display:inline-block;padding:1px 4px;border-radius:2px;font-size:7px}
+.tag-red{background:rgba(255,107,107,0.2);color:#ff6b6b}
+.tag-orange{background:rgba(255,165,0,0.2);color:#ffa500}
+.tag-blue{background:rgba(72,149,239,0.2);color:#4895ef}
+.hot-item-pulse{animation:itemPulse 2s ease-in-out infinite}
+@keyframes itemPulse{0%,100%{border-left-color:rgba(255,107,107,0.2)}50%{border-left-color:rgba(255,107,107,0.6)}}
+
+.marker-dot{position:absolute;border-radius:50%;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;transition:transform 0.2s;z-index:2}
+.marker-dot:hover{transform:translate(-50%,-50%) scale(1.8);z-index:3}
+.marker-dot .pulse-ring{position:absolute;inset:-5px;border-radius:50%;border:2px solid;animation:pulseRing 2s ease-out infinite}
+@keyframes pulseRing{0%{transform:scale(0.5);opacity:1}100%{transform:scale(2.8);opacity:0}}
+.marker-label{position:absolute;transform:translate(-50%,-130%);pointer-events:none;white-space:nowrap;font-size:8px;padding:1px 4px;background:rgba(0,12,28,0.85);border:1px solid rgba(72,149,239,0.25);border-radius:2px;color:#c8dff6;letter-spacing:1px}
+
+.legend-bar{position:absolute;top:58px;left:10px;z-index:10;display:flex;gap:14px;align-items:center;background:rgba(5,15,35,0.65);backdrop-filter:blur(6px);border:1px solid rgba(72,149,239,0.1);border-radius:12px;padding:4px 14px}
+.legend-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:3px}
+
+.stats-bar{position:absolute;left:48%;bottom:10px;transform:translateX(-50%);z-index:10;display:flex;gap:10px}
+.stat-mini{background:rgba(5,15,35,0.65);backdrop-filter:blur(6px);border:1px solid rgba(72,149,239,0.1);border-radius:8px;padding:4px 12px;text-align:center;min-width:70px}
+.stat-mini .sv{font-size:18px;font-weight:700;color:#e0f0ff}
+.stat-mini .sl{font-size:8px;color:#5a80aa;margin-top:1px}
+
+.chart-panel-bottom{position:absolute;bottom:50px;left:50%;transform:translateX(-50%);z-index:10;width:88%;max-width:1100px;display:none;flex-direction:column;gap:6px;background:rgba(5,15,35,0.82);backdrop-filter:blur(8px);border:1px solid rgba(72,149,239,0.12);border-radius:8px;padding:10px;max-height:55vh;overflow-y:auto}
+.chart-panel-bottom.show{display:flex}
+.chart-box{flex:1;min-width:0;height:160px}
+
+.info-overlay{position:absolute;inset:0;z-index:100;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.3s}
+.info-overlay.show{opacity:1;pointer-events:auto}
+.info-card{position:relative;background:linear-gradient(135deg,rgba(10,25,55,0.97),rgba(15,35,70,0.97));border:1px solid rgba(72,149,239,0.3);border-radius:10px;padding:20px;width:360px;max-width:90%;backdrop-filter:blur(16px);box-shadow:0 16px 50px rgba(0,0,0,0.5);animation:cardIn 0.3s ease-out}
+@keyframes cardIn{from{transform:scale(0.9) translateY(16px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.info-card-close{position:absolute;top:6px;right:10px;background:none;border:none;color:#5a80aa;font-size:18px;cursor:pointer}
+.info-card-close:hover{color:#e0f0ff}
+.info-card-title{color:#e0f0ff;font-size:14px;font-weight:600;margin-bottom:8px}
+.info-card-row{display:flex;gap:12px;margin-bottom:6px}
+.info-card-label{color:#5a80aa;font-size:10px}
+.info-card-value{color:#b0d0ee;font-size:11px}
+.info-card-heat{display:inline-flex;align-items:center;gap:5px}
+.info-card-heat-bar{width:90px;height:4px;border-radius:2px;background:rgba(72,149,239,0.12);overflow:hidden}
+.info-card-heat-fill{height:100%;border-radius:2px;transition:width 0.4s}
+.chart-toggle{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);z-index:10;padding:4px 12px;background:rgba(5,15,35,0.7);border:1px solid rgba(72,149,239,0.15);border-radius:4px 4px 0 0;color:#7eb8da;cursor:pointer;font-size:9px;letter-spacing:1px}
+.chart-toggle:hover{color:#e0f0ff;border-color:#4895ef}
+</style>
+</head>
+<body>
+
+<div id="globe-container"></div>
+<div id="overlay-layer"></div>
+
+<div class="header">
+  <div class="header-title">&#127758; 舆情态势感知 · 3D 地球大屏</div>
+  <div class="header-time" id="headerTime"></div>
+</div>
+
+<div class="controls" id="controls">
+  <button onclick="triggerAnalyze()">手动分析</button>
+  <button onclick="generateReport()">生成报告</button>
+</div>
+
+<div class="hot-panel" id="hotPanel">
+  <div class="hot-title">&#128293; 实时舆情热点</div>
+  <div id="hotList"></div>
+</div>
+
+<div class="legend-bar">
+  <span style="color:#ff6b6b;font-size:8px"><span class="legend-dot" style="background:#ff6b6b;box-shadow:0 0 5px #ff6b6b"></span>高风险</span>
+  <span style="color:#ffa500;font-size:8px"><span class="legend-dot" style="background:#ffa500;box-shadow:0 0 5px #ffa500"></span>关注</span>
+  <span style="color:#4895ef;font-size:8px"><span class="legend-dot" style="background:#4895ef;box-shadow:0 0 5px #4895ef"></span>动态</span>
+</div>
+
+<div class="stats-bar">
+  <div class="stat-mini"><div class="sv" id="statTotal">0</div><div class="sl">舆情总量</div></div>
+  <div class="stat-mini"><div class="sv" id="statRisk">0</div><div class="sl">高风险</div></div>
+  <div class="stat-mini"><div class="sv" id="statTopics">0</div><div class="sl">活跃话题</div></div>
+</div>
+
+<button class="chart-toggle" id="chartToggle" onclick="toggleCharts()">▲ 展开数据图表</button>
+<div class="chart-panel-bottom" id="chartPanel">
+  <div style="display:flex;gap:8px;flex:1;min-height:0">
+    <div class="chart-box" id="trendChart"></div>
+    <div class="chart-box" id="barChart"></div>
+  </div>
+  <div style="display:flex;gap:8px;flex:1;min-height:0">
+    <div class="chart-box" id="pieChart"></div>
+    <div class="chart-box" id="wordCloud"></div>
+    <div class="chart-box" id="riskChart"></div>
+  </div>
+</div>
+
+<div class="info-overlay" id="infoOverlay">
+  <div class="info-card">
+    <button class="info-card-close" id="infoClose">&times;</button>
+    <div class="info-card-title" id="infoTitle"></div>
+    <div class="info-card-row">
+      <div><div class="info-card-label">区域</div><div class="info-card-value" id="infoRegion"></div></div>
+      <div><div class="info-card-label">时间</div><div class="info-card-value" id="infoTime"></div></div>
+      <div><div class="info-card-label">风险</div><div class="info-card-value" id="infoTag"></div></div>
+    </div>
+    <div class="info-card-heat">
+      <div class="info-card-heat-bar"><div class="info-card-heat-fill" id="infoHeatFill"></div></div>
+      <span class="info-card-value" id="infoHeatVal" style="font-weight:700;font-size:14px"></span>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="info-card-btn" id="infoBtn" style="padding:8px 18px;border:none;border-radius:5px;background:linear-gradient(135deg,#4895ef,#2d6dcf);color:#fff;font-size:11px;cursor:pointer;margin-right:6px;">🔍 打开新闻</button>
+    </div>
+  </div>
+</div>
+
+<script src="{{ static_url('lib/echarts/three.min.js') }}"></script>
+<script>
+(function(){
+var $=function(id){return document.getElementById(id)};
+var xsrf = document.cookie.match(/_xsrf=([^;]+)/)?.[1]||'';
+
+function updateTime(){$('headerTime').textContent=new Date().toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}
+updateTime();setInterval(updateTime,1000);
+
+var chartsOpen=false;
+function toggleCharts(){
+    chartsOpen=!chartsOpen;$('chartPanel').classList.toggle('show',chartsOpen);
+    $('chartToggle').textContent=chartsOpen?'▼ 收起数据图表':'▲ 展开数据图表';
+    if(chartsOpen){setTimeout(redrawCharts,200)}
+}
+window.toggleCharts=toggleCharts;
+
+/* ========== DATA ========== */
+var hotData=[];
+var DEFAULT_HOT=[
+    {name:'暂无舆情数据',lng:116.4,lat:39.9,value:10,tag:'动态',tagCls:'tag-blue',region:'请先发送消息触发分析',time:'--'}
+];
+
+function loadSentimentData(cb){
+    fetch('/api/sentiment/stats?days=7').then(function(r){return r.json()}).then(function(res){
+        var d=res.data||{};
+        $('statTotal').textContent=d.total||0;
+        $('statRisk').textContent=d.high_risk||0;
+        $('statTopics').textContent=(d.hot_keywords||[]).length||0;
+        var kw=d.hot_keywords||[];
+        if(kw.length>0){
+            hotData=kw.slice(0,12).map(function(k,i){
+                var lngs=[116.4,121.5,114.1,104.1,120.2,-77.0,35.2,4.3,30.5,139.7,127.0,-0.13,77.2,-47.9,149.1];
+                var lats=[39.9,31.2,22.5,30.6,30.3,38.9,31.8,50.8,50.5,35.7,37.6,51.5,28.6,-15.8,-35.3];
+                var idx=i%lngs.length;
+                var v=Math.floor(k.value*0.8+Math.random()*20);
+                return {
+                    name:k.name,lng:lngs[idx]+(Math.random()-0.5)*3,lat:lats[idx]+(Math.random()-0.5)*3,value:Math.min(100,Math.max(10,v)),
+                    tag:v>=85?'高风险':v>=60?'关注':'动态',tagCls:v>=85?'tag-red':v>=60?'tag-orange':'tag-blue',
+                    region:'数据热点 #'+(i+1),time:Math.floor(Math.random()*12+1)+'小时前'
+                };
+            });
+        }
+        if(cb)cb(d);
+    }).catch(function(){if(cb)cb({})});
+}
+
+/* ========== Three.js Globe ========== */
+var ctr=$('globe-container'),ovl=$('overlay-layer');
+var W=ctr.clientWidth,H=ctr.clientHeight;
+var scene=new THREE.Scene();
+var camera=new THREE.PerspectiveCamera(45,W/H,0.1,1000);
+camera.position.set(0,0,5.5);
+var renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setSize(W,H);renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+ctr.appendChild(renderer.domElement);
+
+// Stars
+var sg=new THREE.BufferGeometry(),sp=new Float32Array(1500*3);
+for(var i=0;i<1500;i++){var th=Math.random()*Math.PI*2,ph=Math.acos(2*Math.random()-1),r=30+Math.random()*20;sp[i*3]=r*Math.sin(ph)*Math.cos(th);sp[i*3+1]=r*Math.sin(ph)*Math.sin(th);sp[i*3+2]=r*Math.cos(ph)}
+sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
+var stars=new THREE.Points(sg,new THREE.PointsMaterial({color:0x8899cc,size:0.06,transparent:true,blending:THREE.AdditiveBlending}));
+scene.add(stars);
+
+// Earth group
+var earthG=new THREE.Group();scene.add(earthG);
+var loader=new THREE.TextureLoader();
+var geo=new THREE.SphereGeometry(2,64,64);
+
+function createFallbackTexture(color1,color2){
+    var c=document.createElement('canvas');c.width=512;c.height=256;
+    var cx=c.getContext('2d'),g=cx.createLinearGradient(0,0,0,256);
+    g.addColorStop(0,color1);g.addColorStop(0.5,color2);g.addColorStop(1,color1);
+    cx.fillStyle=g;cx.fillRect(0,0,512,256);
+    return new THREE.CanvasTexture(c);
+}
+
+var mks=[],hvs=[],ams=[],lg=new THREE.Group();
+earthG.add(lg);
+
+function initGlobe(){
+    var texPath='{{ static_url("lib/echarts/earth-blue-marble.jpg") }}';
+    var bumpPath='{{ static_url("lib/echarts/earth-topology.png") }}';
+    loader.load(texPath,function(tex){
+        loader.load(bumpPath,function(bump){
+            var mat=new THREE.MeshPhongMaterial({map:tex,bumpMap:bump,bumpScale:0.06,specular:new THREE.Color(0x333333),shininess:15,emissive:new THREE.Color(0x001122),emissiveIntensity:0.1});
+            earthG.add(new THREE.Mesh(geo,mat));
+            addAtmosphere();
+            setupLights();
+            buildMarkers();
+        },undefined,function(){fallbackGlobe(tex);});
+    },undefined,function(){fallbackGlobe(null);});
+}
+
+function fallbackGlobe(tex){
+    var mat=new THREE.MeshPhongMaterial({map:tex||createFallbackTexture('#1a3a5c','#1a6a9a'),specular:new THREE.Color(0x222222),shininess:10,emissive:new THREE.Color(0x001122),emissiveIntensity:0.1});
+    earthG.add(new THREE.Mesh(geo,mat));
+    addAtmosphere();
+    setupLights();
+    buildMarkers();
+}
+
+function addAtmosphere(){
+    var gg=new THREE.SphereGeometry(2.06,64,64);
+    var gm=new THREE.ShaderMaterial({
+        vertexShader:'varying vec3 vN,vP;void main(){vN=normalize(normalMatrix*normal);vP=(modelViewMatrix*vec4(position,1.0)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+        fragmentShader:'varying vec3 vN,vP;void main(){vec3 v=normalize(-vP);float r=1.0-abs(dot(v,vN));gl_FragColor=vec4(0.28,0.45,0.85,smoothstep(0.0,1.0,r)*0.35);}',
+        transparent:true,side:THREE.FrontSide,blending:THREE.AdditiveBlending,depthWrite:false
+    });
+    earthG.add(new THREE.Mesh(gg,gm));
+}
+
+function setupLights(){
+    scene.add(new THREE.AmbientLight(0x334466,1.5));
+    var sl=new THREE.DirectionalLight(0xffffff,2.0);sl.position.set(5,3,8);scene.add(sl);
+    var fl=new THREE.DirectionalLight(0x4488cc,0.5);fl.position.set(-3,-1,-3);scene.add(fl);
+}
+
+function llv(lat,lng,rad){var p=(90-lat)*Math.PI/180,t=(lng+180)*Math.PI/180;return new THREE.Vector3(-rad*Math.sin(p)*Math.cos(t),rad*Math.cos(p),rad*Math.sin(p)*Math.sin(t))}
+
+function buildMarkers(){
+    lg.children.forEach(function(c){lg.remove(c)});
+    ams=[];hvs=[];mks.forEach(function(m){if(m.el.parentNode)m.el.parentNode.removeChild(m.el)});
+    mks=[];
+    var data=hotData.length>0?hotData:DEFAULT_HOT;
+    hvs=data.map(function(d){return{vec:llv(d.lat,d.lng,2.02),data:d}});
+    // Arcs between high-value points
+    for(var i=0;i<data.length;i++){
+        for(var j=i+1;j<data.length;j++){
+            if(data[i].value>=60&&data[j].value>=60){
+                var f=hvs[i].vec.clone(),t=hvs[j].vec.clone(),md=f.clone().add(t).normalize().multiplyScalar(2.3);
+                var cv=new THREE.QuadraticBezierCurve3(f,md,t),pts=cv.getPoints(50);
+                var ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xff8833,transparent:true,opacity:0.3,depthWrite:false}));
+                lg.add(ln);
+                var am=new THREE.Mesh(new THREE.SphereGeometry(0.03,4,4),new THREE.MeshBasicMaterial({color:0xff9944,transparent:true,opacity:0.7}));
+                am.userData={curve:cv,t:Math.random()};lg.add(am);ams.push(am);
+            }
+        }
+    }
+    // DOM markers
+    hvs.forEach(function(hv,idx){
+        var dot=document.createElement('div');dot.className='marker-dot';
+        var sz=hv.data.value>=80?12:hv.data.value>=60?9:7;
+        dot.style.width=sz+'px';dot.style.height=sz+'px';
+        dot.style.background=hv.data.value>=80?'#ff4444':hv.data.value>=60?'#ff8c00':'#3b9eff';
+        dot.style.boxShadow='0 0 '+(sz*0.6)+'px '+dot.style.background;
+        if(hv.data.value>=60){var rng=document.createElement('div');rng.className='pulse-ring';rng.style.borderColor=dot.style.background;dot.appendChild(rng)}
+        var lbl=document.createElement('div');lbl.className='marker-label';lbl.textContent=hv.data.name;dot.appendChild(lbl);
+        dot.addEventListener('click',function(e){e.stopPropagation();showCard(hv.data)});
+        ovl.appendChild(dot);mks.push({el:dot,vec:hv.vec.clone(),data:hv.data});
+    });
+}
+
+function updateMarkers(){
+    var cd=camera.position.clone().normalize();
+    for(var i=0;i<mks.length;i++){
+        var m=mks[i],bh=m.vec.clone().normalize().dot(cd)<-0.05;
+        var wp=m.vec.clone();earthG.localToWorld(wp);
+        var p=wp.clone().project(camera);
+        var sx=(p.x*0.5+0.5)*W,sy=(-p.y*0.5+0.5)*H,vis=p.z<1;
+        m.el.style.left=sx+'px';m.el.style.top=sy+'px';
+        m.el.style.opacity=(vis&&!bh)?'1':'0';
+        m.el.style.pointerEvents=(vis&&!bh)?'auto':'none';
+    }
+}
+
+function showCard(d){
+    $('infoTitle').textContent=d.name;$('infoRegion').textContent=d.region;$('infoTime').textContent=d.time;
+    $('infoTag').textContent=d.tag;$('infoTag').style.color=d.value>=80?'#ff6b6b':d.value>=60?'#ffa500':'#4895ef';
+    $('infoHeatVal').textContent=d.value;$('infoHeatFill').style.width=d.value+'%';
+    $('infoHeatFill').style.background=d.value>=80?'#ff6b6b':d.value>=60?'#ffa500':'#4895ef';
+    $('infoOverlay').classList.add('show');
+    $('infoBtn').onclick=function(){window.open('https://www.baidu.com/s?rtt=1&bsst=1&cl=2&tn=news&rsv_dl=ns_pc&word='+encodeURIComponent(d.name),'_blank');hideCard();};
+}
+function hideCard(){$('infoOverlay').classList.remove('show')}
+$('infoClose').addEventListener('click',function(e){e.stopPropagation();hideCard()});
+$('infoOverlay').addEventListener('click',function(e){if(e.target===this)hideCard()});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')hideCard()});
+
+/* ========== Interaction ========== */
+var isDrg=false,pm={x:0,y:0},rv={x:0,y:0},trg={x:0,y:0},aRot=true,aSpd=0.003;
+ctr.addEventListener('pointerdown',function(e){aRot=false;isDrg=true;pm.x=e.clientX;pm.y=e.clientY;rv.x=0;rv.y=0;ctr.style.cursor='grabbing'});
+window.addEventListener('pointermove',function(e){if(!isDrg)return;var dx=e.clientX-pm.x,dy=e.clientY-pm.y;trg.y+=dx*0.005;trg.x+=dy*0.005;trg.x=Math.max(-Math.PI/2,Math.min(Math.PI/2,trg.x));rv.y=dx*0.005;rv.x=dy*0.005;pm.x=e.clientX;pm.y=e.clientY});
+window.addEventListener('pointerup',function(){if(!isDrg)return;isDrg=false;ctr.style.cursor='grab';setTimeout(function(){if(!isDrg)aRot=true},3000)});
+ctr.addEventListener('wheel',function(e){e.preventDefault();var z=camera.position.length();z+=e.deltaY*0.01;z=Math.max(4,Math.min(12,z));camera.position.normalize().multiplyScalar(z)},{passive:false});
+var td=0;
+ctr.addEventListener('touchstart',function(e){if(e.touches.length===2){var dx=e.touches[0].clientX-e.touches[1].clientX,dy=e.touches[0].clientY-e.touches[1].clientY;td=Math.sqrt(dx*dx+dy*dy)}},{passive:true});
+ctr.addEventListener('touchmove',function(e){if(e.touches.length===2&&!isDrg){var dx=e.touches[0].clientX-e.touches[1].clientX,dy=e.touches[0].clientY-e.touches[1].clientY,ds=Math.sqrt(dx*dx+dy*dy),z=camera.position.length();z-=(ds-td)*0.02;z=Math.max(4,Math.min(12,z));camera.position.normalize().multiplyScalar(z);td=ds}},{passive:true});
+
+/* ========== ECharts Bottom Charts ========== */
+var echartsInst={};
+function getOrInitChart(id){
+    if(!echartsInst[id]){var el=$(id);if(el)echartsInst[id]=echarts.init(el)}
+    return echartsInst[id];
+}
+function redrawCharts(){
+    if(!$('trendChart'))return;
+    fetch('/api/sentiment/stats?days=7').then(function(r){return r.json()}).then(function(res){
+        var d=res.data||{};
+        var dt=d.daily_trend||[];
+        var kw=d.hot_keywords||[];
+        var sent=d.sentiment_dist||[];
+        var risk=d.risk_dist||[];
+
+        // Generate demo data if empty
+        if(dt.length===0){var now=new Date();for(var i=6;i>=0;i--){var nd=new Date(now);nd.setDate(nd.getDate()-i);dt.push({dt:nd.toISOString().split('T')[0],total:Math.floor(Math.random()*20+5),positive:Math.floor(Math.random()*10+2),negative:Math.floor(Math.random()*3),neutral:Math.floor(Math.random()*5+2)})}}
+
+        // Trend line chart
+        var tc=getOrInitChart('trendChart');
+        if(tc)tc.setOption({
+            tooltip:{trigger:'axis'},legend:{data:['正面','负面','中性'],textStyle:{color:'#7eb8da',fontSize:9},bottom:0},
+            grid:{left:36,right:10,top:10,bottom:28},
+            xAxis:{type:'category',data:dt.map(function(dd){return dd.dt.substring(5)}),axisLine:{lineStyle:{color:'#2a4a6a'}},axisLabel:{color:'#5a80aa',fontSize:8}},
+            yAxis:{type:'value',splitLine:{lineStyle:{color:'rgba(72,149,239,0.08)'}},axisLabel:{color:'#5a80aa',fontSize:8}},
+            series:[
+                {name:'正面',type:'line',data:dt.map(function(dd){return dd.positive||0}),smooth:true,lineStyle:{color:'#4caf84'},itemStyle:{color:'#4caf84'},symbol:'none'},
+                {name:'负面',type:'line',data:dt.map(function(dd){return dd.negative||0}),smooth:true,lineStyle:{color:'#ff6b6b'},itemStyle:{color:'#ff6b6b'},symbol:'none'},
+                {name:'中性',type:'line',data:dt.map(function(dd){return dd.neutral||0}),smooth:true,lineStyle:{color:'#5a80aa'},itemStyle:{color:'#5a80aa'},symbol:'none'}
+            ]
+        });
+
+        // Bar chart (热点TOP10)
+        var bc=getOrInitChart('barChart');
+        var barData=(kw||[]).slice(0,10);
+        if(barData.length===0)barData=[{name:'暂无数据',value:1}];
+        if(bc)bc.setOption({
+            tooltip:{trigger:'axis'},
+            grid:{left:70,right:10,top:6,bottom:10},
+            xAxis:{type:'value',splitLine:{lineStyle:{color:'rgba(72,149,239,0.06)'}},axisLabel:{color:'#5a80aa',fontSize:7}},
+            yAxis:{type:'category',data:barData.map(function(dd){return dd.name}).reverse(),inverse:true,axisLine:{lineStyle:{color:'#2a4a6a'}},axisLabel:{color:'#7eb8da',fontSize:8}},
+            series:[{type:'bar',data:barData.map(function(dd){return dd.value}).reverse(),
+                itemStyle:{color:new echarts.graphic.LinearGradient(0,0,1,0,[{offset:0,color:'#4895ef'},{offset:1,color:'#7c5cfc'}])},barMaxWidth:14}]
+        });
+
+        // Pie chart (情感分布)
+        var pc=getOrInitChart('pieChart');
+        var pieData=(sent||[]).map(function(s){return{name:s.sentiment==='positive'?'正面':s.sentiment==='negative'?'负面':'中性',value:s.cnt}});
+        if(pieData.length===0)pieData=[{name:'暂无数据',value:1}];
+        if(pc)pc.setOption({
+            tooltip:{trigger:'item'},
+            series:[{type:'pie',radius:['40%','65%'],center:['50%','52%'],data:pieData,
+                label:{color:'#7eb8da',fontSize:8},itemStyle:{borderColor:'rgba(0,10,24,0.8)',borderWidth:1}}],
+            color:['#4caf84','#ff6b6b','#5a80aa']
+        });
+
+        // Word cloud
+        var wc=getOrInitChart('wordCloud');
+        var wcData=kw.map(function(k){return{name:k.name,value:k.value}});
+        if(wcData.length===0)wcData=[{name:'智能瞭望',value:100},{name:'数据分析',value:85},{name:'舆情监控',value:80},{name:'AI模型',value:70},{name:'数字员工',value:65},{name:'即时通信',value:60},{name:'风险预警',value:55},{name:'数智大屏',value:50}];
+        if(wc)wc.setOption({
+            series:[{type:'wordCloud',shape:'circle',sizeRange:[10,32],rotationRange:[-45,45],
+                textStyle:{fontFamily:'PingFang SC',fontWeight:'normal',color:function(){return 'rgb('+[Math.round(Math.random()*155+100),Math.round(Math.random()*155+100),Math.round(Math.random()*155+100)].join(',')+')'}},
+                data:wcData.slice(0,60)}]
+        });
+
+        // Risk pie chart
+        var rc=getOrInitChart('riskChart');
+        var riskData=(risk||[]).map(function(r){return{name:r.risk_level==='low'?'低风险':r.risk_level==='medium'?'中风险':r.risk_level==='high'?'高风险':'严重',value:r.cnt}});
+        if(riskData.length===0)riskData=[{name:'暂无数据',value:1}];
+        if(rc)rc.setOption({
+            tooltip:{trigger:'item'},
+            series:[{type:'pie',radius:'65%',center:['50%','52%'],data:riskData,roseType:'radius',
+                label:{color:'#7eb8da',fontSize:8},itemStyle:{borderColor:'rgba(0,10,24,0.8)',borderWidth:1}}],
+            color:['#4caf84','#ffa500','#ff6b6b','#ef4444']
+        });
+    }).catch(function(){});
+}
+
+/* ========== Actions ========== */
+function triggerAnalyze(){
+    fetch('/api/sentiment/analyze',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:'source_type=all&limit=50'}).then(function(r){return r.json()}).then(function(r){
+        alert(r.msg);loadSentimentData(function(){buildMarkers();updateHotList()});
+    });
+}
+function generateReport(){
+    fetch('/api/sentiment/reports',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-XSRFToken':xsrf},body:'report_type=daily'}).then(function(r){return r.json()}).then(function(r){alert(r.msg)});
+}
+window.triggerAnalyze=triggerAnalyze;
+window.generateReport=generateReport;
+
+function updateHotList(){
+    var data=hotData.length>0?hotData:DEFAULT_HOT;
+    var h='';
+    data.slice().sort(function(a,b){return b.value-a.value}).forEach(function(d,i){
+        h+='<div class="hot-item'+(d.value>=80?' hot-item-pulse':'')+'" data-idx="'+i+'"><div class="hot-item-title">'+(i+1)+'. '+d.name+'</div><div class="hot-item-meta"><span>'+d.region+'</span><span class="hot-item-tag '+d.tagCls+'">'+d.tag+'</span></div></div>';
+    });
+    $('hotList').innerHTML=h;
+    document.querySelectorAll('.hot-item').forEach(function(item){
+        item.addEventListener('click',function(){
+            var idx=parseInt(this.getAttribute('data-idx')),d=data[idx];
+            if(hvs[idx]){var v=hvs[idx].vec.clone();earthG.localToWorld(v);animateCamera(v.clone().normalize().multiplyScalar(5.5));showCard(d)}
+        });
+    });
+}
+
+function animateCamera(tp){
+    aRot=false;var sp=camera.position.clone(),st=Date.now(),dr=1200;
+    (function step(){var el=Date.now()-st,t=Math.min(el/dr,1);t=t<0.5?2*t*t:-1+(4-2*t)*t;camera.position.lerpVectors(sp,tp,t);camera.lookAt(tp.clone().normalize().multiplyScalar(2));if(t<1)requestAnimationFrame(step);else setTimeout(function(){if(!isDrg)aRot=true},3000)})();
+}
+
+/* ========== Render Loop ========== */
+var clock=new THREE.Clock();
+function anim(){
+    requestAnimationFrame(anim);
+    var dt=clock.getDelta();
+    if(aRot&&!isDrg)trg.y+=aSpd;
+    if(!isDrg){rv.x*=0.92;rv.y*=0.92;trg.y+=rv.y;trg.x+=rv.x;trg.x=Math.max(-Math.PI/2,Math.min(Math.PI/2,trg.x))}
+    earthG.rotation.y=trg.y;earthG.rotation.x=trg.x;
+    for(var i=0;i<ams.length;i++){var a=ams[i];a.userData.t=(a.userData.t+dt*0.25)%1;a.position.copy(a.userData.curve.getPoint(a.userData.t))}
+    stars.rotation.y+=dt*0.02;stars.rotation.x+=dt*0.005;
+    updateMarkers();
+    renderer.render(scene,camera);
+}
+
+window.addEventListener('resize',function(){
+    W=ctr.clientWidth;H=ctr.clientHeight;camera.aspect=W/H;camera.updateProjectionMatrix();renderer.setSize(W,H);
+    for(var k in echartsInst){if(echartsInst[k])echartsInst[k].resize();}
+});
+
+/* ========== Init ========== */
+initGlobe();
+loadSentimentData(function(d){
+    updateHotList();
+    if(d&&d.daily_trend&&d.daily_trend.length>0)buildMarkers();
+});
+// Auto-expand charts after load
+setTimeout(function(){toggleCharts();},1500);
+setInterval(function(){loadSentimentData(function(){updateHotList()})},30000);
+anim();
+})();
+</script>
+</body>
+</html>

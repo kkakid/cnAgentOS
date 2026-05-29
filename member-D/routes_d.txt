@@ -1,0 +1,12 @@
+from app.controllers.im_chat import ImEntryHandler, ImMainHandler, ImChatHandler, ImMessageApiHandler, ImConversationApiHandler
+from app.controllers.im_contact import ImContactPageHandler, ImContactApiHandler
+from app.controllers.im_file import ImFileApiHandler
+
+(r"/im", ImEntryHandler),
+(r"/im/main", ImMainHandler),
+(r"/im/chat", ImChatHandler),
+(r"/im/contacts", ImContactPageHandler),
+(r"/api/im/messages", ImMessageApiHandler),
+(r"/api/im/conversations", ImConversationApiHandler),
+(r"/api/im/contacts", ImContactApiHandler),
+(r"/api/im/files", ImFileApiHandler),

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>功能管理</title>
+    <link rel="stylesheet" href="{{static_url('dist/layui/css/layui.css')}}">
+    <link rel="stylesheet" href="{{static_url('dist/fontawesome-free-5.15.4-web/css/all.min.css')}}">
+    <style>
+        body { padding: 20px; background-color: #f2f2f2; }
+        .layui-card { margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+<div class="layui-card">
+    <div class="layui-card-header">
+        <i class="fas fa-list"></i> 菜单功能管理
+    </div>
+    <div class="layui-card-body">
+        <!-- 头部工具栏 -->
+        <script type="text/html" id="toolbarDemo">
+            <div class="layui-btn-container">
+                <button class="layui-btn layui-btn-sm layui-btn-normal" lay-event="add">
+                    <i class="fas fa-plus"></i> 新增顶级菜单
+                </button>
+            </div>
+        </script>
+
+        <!-- 树形数据表格 -->
+        <table class="layui-hide" id="functionTable" lay-filter="functionTableFilter"></table>
+
+        <!-- 行工具栏 -->
+        <script type="text/html" id="rowBarDemo">
+            <a class="layui-btn layui-btn-xs layui-btn-normal" lay-event="addChild"><i class="fas fa-plus"></i> 添加子菜单</a>
+            <a class="layui-btn layui-btn-xs" lay-event="edit"><i class="fas fa-edit"></i> 编辑</a>
+            <a class="layui-btn layui-btn-danger layui-btn-xs" lay-event="del"><i class="fas fa-trash"></i> 删除</a>
+        </script>
+    </div>
+</div>
+
+<!-- 新增/编辑的弹窗表单 -->
+<form class="layui-form" id="functionForm" style="display:none; padding: 20px 30px 0 0;" lay-filter="functionFormFilter">
+    <input type="hidden" name="id" id="funcId">
+    <input type="hidden" name="parent_id" id="parentId" value="0">
+    
+    <div class="layui-form-item">
+        <label class="layui-form-label">上级菜单</label>
+        <div class="layui-input-block">
+            <input type="text" id="parentName" class="layui-input" disabled value="顶级菜单" style="background-color: #eee;">
+        </div>
+    </div>
+    <div class="layui-form-item">
+        <label class="layui-form-label">菜单名称</label>
+        <div class="layui-input-block">
+            <input type="text" name="name" required lay-verify="required" placeholder="请输入名称" autocomplete="off" class="layui-input">
+        </div>
+    </div>
+    <div class="layui-form-item">
+        <label class="layui-form-label">URL路径</label>
+        <div class="layui-input-block">
+            <input type="text" name="url" placeholder="请输入URL (选填)" autocomplete="off" class="layui-input">
+        </div>
+    </div>
+    <div class="layui-form-item">
+        <label class="layui-form-label">图标(Class)</label>
+        <div class="layui-input-block">
+            <input type="text" name="icon" placeholder="例如: fas fa-home" autocomplete="off" class="layui-input">
+        </div>
+    </div>
+    <div class="layui-form-item">
+        <label class="layui-form-label">排序</label>
+        <div class="layui-input-block">
+            <input type="number" name="sort_order" value="0" autocomplete="off" class="layui-input">
+        </div>
+    </div>
+    <button lay-submit lay-filter="submitFunction" id="submitBtn" style="display:none;">提交</button>
+</form>
+
+<script src="{{static_url('dist/layui/layui.js')}}"></script>
+<script>
+function getCookie(name) {
+    var r = document.cookie.match("\\b" + name + "=([^;]*)\\b");
+    return r ? r[1] : undefined;
+}
+
+layui.use(['treeTable', 'form', 'layer', 'jquery'], function(){
+    var treeTable = layui.treeTable;
+    var form = layui.form;
+    var layer = layui.layer;
+    var $ = layui.jquery;
+    
+    $.ajaxSetup({
+        beforeSend: function(jqXHR, settings) {
+            var type = settings.type.toUpperCase();
+            if (type !== 'GET' && type !== 'HEAD' && type !== 'OPTIONS') {
+                jqXHR.setRequestHeader("X-XSRFToken", getCookie("_xsrf"));
+            }
+        }
+    });
+
+    // 渲染树形表格
+    var inst = treeTable.render({
+        elem: '#functionTable'
+        ,url: '/api/functions'
+        ,toolbar: '#toolbarDemo'
+        ,tree: {
+            customName: {
+                id: 'id',
+                pid: 'parent_id',
+                name: 'name'
+            },
+            view: {
+                showIcon: false
+            }
+        }
+        ,cols: [[
+            {field: 'name', title: '菜单名称', width: 250}
+            ,{field: 'id', title: 'ID', width: 80}
+            ,{field: 'url', title: 'URL路径'}
+            ,{field: 'icon', title: '图标', templet: function(d){ return d.icon ? '<i class="'+d.icon+'"></i> '+d.icon : ''; }}
+            ,{field: 'sort_order', title: '排序', width: 80}
+            ,{fixed: 'right', title: '操作', toolbar: '#rowBarDemo', width: 220}
+        ]]
+    });
+
+    // 监听头工具栏事件
+    treeTable.on('toolbar(functionTableFilter)', function(obj){
+        if(obj.event === 'add'){
+            openFunctionForm('新增顶级菜单', null, 0, '顶级菜单');
+        }
+    });
+
+    // 监听行工具事件
+    treeTable.on('tool(functionTableFilter)', function(obj){
+        var data = obj.data;
+        if(obj.event === 'del'){
+            layer.confirm('确定要删除菜单 [' + data.name + '] 及其子菜单吗？', function(index){
+                $.ajax({
+                    url: '/api/functions',
+                    type: 'DELETE',
+                    data: {id: data.id},
+                    success: function(res){
+                        if(res.code === 0){
+                            layer.msg(res.msg, {icon: 1});
+                            inst.reload();
+                        } else {
+                            layer.msg(res.msg, {icon: 2});
+                        }
+                        layer.close(index);
+                    }
+                });
+            });
+        } else if(obj.event === 'edit'){
+            openFunctionForm('编辑菜单', data, data.parent_id, '当前层级 (编辑不修改上级)');
+        } else if(obj.event === 'addChild'){
+            openFunctionForm('新增子菜单', null, data.id, data.name);
+        }
+    });
+
+    function openFunctionForm(title, data, parent_id, parent_name) {
+        var isEdit = !!data;
+        $('#functionForm')[0].reset();
+        $('#funcId').val('');
+        $('#parentId').val(parent_id);
+        $('#parentName').val(parent_name);
+        
+        if (isEdit) {
+            form.val('functionFormFilter', {
+                "id": data.id,
+                "name": data.name,
+                "url": data.url,
+                "icon": data.icon,
+                "sort_order": data.sort_order
+            });
+        }
+
+        layer.open({
+            type: 1,
+            title: title,
+            area: ['500px', '400px'],
+            content: $('#functionForm'),
+            btn: ['确定', '取消'],
+            yes: function(index, layero){
+                $('#submitBtn').click();
+            },
+            btn2: function(index, layero){
+                layer.close(index);
+            }
+        });
+    }
+
+    form.on('submit(submitFunction)', function(data){
+        var field = data.field;
+        var isEdit = !!field.id;
+        var type = isEdit ? 'PUT' : 'POST';
+        
+        $.ajax({
+            url: '/api/functions',
+            type: type,
+            data: field,
+            success: function(res){
+                if(res.code === 0){
+                    layer.closeAll('page');
+                    layer.msg(res.msg, {icon: 1});
+                    inst.reload();
+                } else {
+                    layer.msg(res.msg, {icon: 2});
+                }
+            }
+        });
+        return false;
+    });
+});
+</script>
+</body>
+</html>
